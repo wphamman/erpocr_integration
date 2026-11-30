@@ -2,7 +2,9 @@
 
 All notable changes to the ERPNext OCR Integration app are documented here. Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.14.3] — 2026-11-30
+
+Patch release: VAT handling for companies that are not VAT-registered, plus one Error Log noise fix.
 
 ### Added
 - **OCR Settings → "This Company Is Not VAT-Registered".** For a company that can't claim VAT back, the VAT on a
