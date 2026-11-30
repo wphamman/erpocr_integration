@@ -217,6 +217,44 @@ def _effective_line_total(item) -> float:
 	return amount or flt(item.qty or 1) * flt(item.rate or 0)
 
 
+def _vat_inclusive_line_totals(ocr_import, settings) -> dict | None:
+	"""For a company that is NOT VAT-registered (OCR Settings
+	`company_not_vat_registered`, the MD's ruling 2026-11-30: "VAT shouldn't be treated
+	separately. It's just part of the income and expenses they are charged on"):
+	the gross total for each line, keyed by id(row), so the VAT on the invoice is
+	carried in the lines and they add up to the invoice total, with no tax row.
+
+	Scaled across ALL the record's lines (not just the ones a builder keeps), so a
+	partial Purchase Receipt still gives each line its own VAT share; the rounding
+	remainder goes on the largest line, so the full set sums to `total_amount`
+	exactly. Returns None when there is nothing to add: the switch is off, the
+	invoice shows no VAT, or its lines already include VAT (existing detector).
+	"""
+	if not settings.get("company_not_vat_registered"):
+		return None
+	total_amount = flt(ocr_import.total_amount, 2)
+	if flt(ocr_import.tax_amount) <= 0 or total_amount <= 0 or _detect_tax_inclusive_rates(ocr_import):
+		return None
+	nets = [(item, _effective_line_total(item)) for item in ocr_import.items]
+	net_sum = sum(net for _item, net in nets)
+	if net_sum <= 0:
+		return None
+	factor = total_amount / net_sum
+	gross = {id(item): flt(net * factor, 2) for item, net in nets}
+	largest = max(nets, key=lambda pair: abs(pair[1]))[0]
+	gross[id(largest)] = flt(gross[id(largest)] + total_amount - sum(gross.values()), 2)
+	return gross
+
+
+def _line_rate(item, gross_totals: dict | None):
+	"""Line rate for a built PI/PR row: the VAT-inclusive total over the same
+	`qty or 1` the builders use when `gross_totals` applies, else the usual
+	amount-aware rate (_effective_line_rate)."""
+	if gross_totals is not None and id(item) in gross_totals:
+		return gross_totals[id(item)] / flt(item.qty or 1)
+	return _effective_line_rate(item)
+
+
 def _effective_line_rate(item):
 	"""Derive the PI/PR line rate so the built line total (qty * rate)
 	reproduces the extracted (possibly discounted) `amount`, instead of
@@ -968,13 +1006,17 @@ class OCRImport(Document):
 		non_ignorable_items = [item for item in self.items if not _is_ignorable_zero_line(item)]
 		items_to_build = non_ignorable_items if non_ignorable_items else self.items
 
+		# Not VAT-registered: the invoice's VAT is carried in the lines (no tax rows).
+		gross_totals = _vat_inclusive_line_totals(self, settings)
+
 		pi_items = []
 		for item in items_to_build:
 			pi_item = {
 				"qty": item.qty or 1,
 				# v1.10.2: derive rate from the extracted (possibly discounted) amount,
-				# not the raw unit price — see _effective_line_rate.
-				"rate": _effective_line_rate(item),
+				# not the raw unit price — see _effective_line_rate. VAT-inclusive
+				# when the company is not VAT-registered (_vat_inclusive_line_totals).
+				"rate": _line_rate(item, gross_totals),
 				"description": item.description_ocr or item.item_name or "OCR Imported Item",
 			}
 
@@ -1124,8 +1166,13 @@ class OCRImport(Document):
 		# Apply tax template from OCR Import (user-editable, auto-set during extraction).
 		# Q9: the inclusive-rate detector reads the full doc (items/subtotal/total) and
 		# is computed here, at the invoice call site, then passed in explicitly.
-		tax_template, taxes = _build_taxes_from_template(
-			self.tax_template, self.company, self.tax_amount, _detect_tax_inclusive_rates(self)
+		# A company that is not VAT-registered never gets tax rows: its VAT is in the lines.
+		tax_template, taxes = (
+			(None, None)
+			if settings.get("company_not_vat_registered")
+			else _build_taxes_from_template(
+				self.tax_template, self.company, self.tax_amount, _detect_tax_inclusive_rates(self)
+			)
 		)
 		if tax_template:
 			pi_dict["taxes_and_charges"] = tax_template
@@ -1223,6 +1270,8 @@ class OCRImport(Document):
 			):
 				po_items_by_code.setdefault(po_item.item_code, []).append(po_item)
 
+		gross_totals = _vat_inclusive_line_totals(self, settings)
+
 		pr_items = []
 		non_stock_warnings = []
 		skipped_unmatched = 0
@@ -1236,7 +1285,7 @@ class OCRImport(Document):
 				"item_code": item.item_code,
 				"qty": item.qty or 1,
 				# v1.10.2: same amount-aware derivation as create_purchase_invoice.
-				"rate": _effective_line_rate(item),
+				"rate": _line_rate(item, gross_totals),
 				"description": item.description_ocr or item.item_name or "OCR Imported Item",
 			}
 
@@ -1317,8 +1366,12 @@ class OCRImport(Document):
 			pr_dict["custom_ocr_import"] = self.name
 
 		# Apply tax template from OCR Import (Q9: explicit args; detector at call site)
-		tax_template, taxes = _build_taxes_from_template(
-			self.tax_template, self.company, self.tax_amount, _detect_tax_inclusive_rates(self)
+		tax_template, taxes = (
+			(None, None)
+			if settings.get("company_not_vat_registered")
+			else _build_taxes_from_template(
+				self.tax_template, self.company, self.tax_amount, _detect_tax_inclusive_rates(self)
+			)
 		)
 		if tax_template:
 			pr_dict["taxes_and_charges"] = tax_template
@@ -1424,8 +1477,12 @@ class OCRImport(Document):
 		# If item amounts already include tax and we add a separate tax debit line,
 		# the total would be overstated. Subtract tax proportionally from item amounts
 		# so the separate tax line balances correctly.
+		not_vat_registered = bool(settings.get("company_not_vat_registered"))
+		gross_totals = _vat_inclusive_line_totals(self, settings)
 		rates_inclusive = (
-			_detect_tax_inclusive_rates(self) if self.tax_template and flt(self.tax_amount) > 0 else False
+			_detect_tax_inclusive_rates(self)
+			if self.tax_template and flt(self.tax_amount) > 0 and not not_vat_registered
+			else False
 		)
 		inclusive_tax = flt(self.tax_amount, 2) if rates_inclusive else 0
 		items_gross_total = (
@@ -1450,6 +1507,8 @@ class OCRImport(Document):
 			)
 
 			amount = flt(item.amount or (item.qty or 1) * (item.rate or 0), 2)
+			if gross_totals is not None:
+				amount = gross_totals[id(item)]  # not VAT-registered: VAT is part of the cost
 			# If rates are tax-inclusive, subtract this item's proportional share of tax
 			if rates_inclusive and items_gross_total > 0:
 				item_tax_share = flt(inclusive_tax * amount / items_gross_total, 2)
@@ -1478,7 +1537,7 @@ class OCRImport(Document):
 		# Tax line(s) (if tax detected). A multi-row template (e.g. VAT input +
 		# a separate levy) must NOT collapse everything onto the first account —
 		# split the extracted tax_amount proportionally by the rows' rates.
-		if self.tax_template and flt(self.tax_amount) > 0:
+		if self.tax_template and flt(self.tax_amount) > 0 and not not_vat_registered:
 			template = frappe.get_cached_doc("Purchase Taxes and Charges Template", self.tax_template)
 			tax_rows = [row for row in template.taxes if row.account_head]
 

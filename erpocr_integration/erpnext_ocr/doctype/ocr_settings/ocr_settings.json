@@ -22,6 +22,7 @@
 		"default_tax_template",
 		"non_vat_tax_template",
 		"import_tax_template",
+		"company_not_vat_registered",
 		"column_break_defaults",
 		"default_expense_account",
 		"default_cost_center",
@@ -174,6 +175,13 @@
 			"fieldtype": "Link",
 			"label": "Import (Actual VAT) Tax Template",
 			"options": "Purchase Taxes and Charges Template"
+		},
+		{
+			"default": "0",
+			"description": "Tick only for a company that cannot claim VAT back. The VAT on a supplier's invoice is then booked into each line's cost, so the lines add up to the invoice total, with no separate VAT row; the tax templates above are not used.",
+			"fieldname": "company_not_vat_registered",
+			"fieldtype": "Check",
+			"label": "This Company Is Not VAT-Registered"
 		},
 		{
 			"fieldname": "column_break_defaults",

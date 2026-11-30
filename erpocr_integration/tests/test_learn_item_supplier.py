@@ -92,8 +92,8 @@ class TestLearnItemSupplier:
 		)
 		mock_frappe.set_user.assert_called_once_with("danell@starpops.co.za")
 
-	def test_skips_and_logs_when_no_item_write_permission(self, mock_frappe):
-		"""User without Item write → log, skip Item.save, don't crash."""
+	def test_skips_quietly_when_no_item_write_permission(self, mock_frappe):
+		"""User without Item write → info log only (no Error Log row), skip Item.save, don't crash."""
 		_setup_happy_path(mock_frappe)
 		mock_frappe.has_permission = MagicMock(return_value=False)
 
@@ -106,10 +106,10 @@ class TestLearnItemSupplier:
 
 		mock_frappe.has_permission.assert_called_once_with("Item", "write", doc="ITEM-001")
 		mock_frappe.get_doc.assert_not_called()
-		mock_frappe.log_error.assert_called_once()
-		log_message = mock_frappe.log_error.call_args.kwargs["message"]
-		assert "readonly@example.com" in log_message
-		assert "no permission" in mock_frappe.log_error.call_args.kwargs["title"].lower()
+		mock_frappe.log_error.assert_not_called()
+		info_message = mock_frappe.logger.return_value.info.call_args.args[0]
+		assert "readonly@example.com" in info_message
+		assert "no permission" in info_message.lower()
 
 	def test_skips_when_item_supplier_row_already_exists(self, mock_frappe):
 		"""DB existence re-check prevents duplicate writes — idempotent."""

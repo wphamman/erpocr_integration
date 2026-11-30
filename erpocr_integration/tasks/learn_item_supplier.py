@@ -53,15 +53,13 @@ def learn_item_supplier(item_code: str, supplier: str, product_code: str, origin
 	frappe.set_user(originating_user)
 
 	if not frappe.has_permission("Item", "write", doc=item_code):
-		frappe.log_error(
-			title="OCR: Item Supplier learning skipped (no permission)",
-			message=(
-				f"User '{originating_user}' confirmed an OCR match resolving "
-				f"supplier '{supplier}' + product_code '{product_code}' to Item "
-				f"'{item_code}', but lacks write permission on Item. Learning "
-				"skipped. Grant Item write to the user's role to enable "
-				"automatic supplier-product mappings."
-			),
+		# A designed skip, not a failure: most reviewers can't edit the Item master,
+		# and description aliases still learn. An Error Log row here was pure noise
+		# (141 rows in 11 days on SP, 2026-11).
+		frappe.logger().info(
+			f"OCR: Item Supplier learning skipped (no permission): user '{originating_user}' "
+			f"lacks Item write for '{item_code}' (supplier '{supplier}', product_code "
+			f"'{product_code}')."
 		)
 		return
 

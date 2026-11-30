@@ -2,6 +2,24 @@
 
 All notable changes to the ERPNext OCR Integration app are documented here. Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.14.3] — 2026-11-30
+
+Patch release: VAT handling for companies that are not VAT-registered, plus one Error Log noise fix.
+
+### Added
+- **OCR Settings → "This Company Is Not VAT-Registered".** For a company that can't claim VAT back, the VAT on a
+  supplier's invoice is booked into each line's cost, with no separate VAT row. Purchase invoices, receipts and journal
+  entries made from an import then add up to the invoice total. When an invoice prints its lines without VAT and adds
+  the VAT at the bottom, each line is scaled up in proportion, and the rounding cent goes on the largest line. Lines
+  that already include VAT are left as they are. With the tick on, no tax template is picked. Off by default, so every
+  existing site is unchanged (ADR-0026).
+
+### Fixed
+- **No more Error Log row each time item-supplier learning is skipped.** That learning runs as the person who confirmed
+  the match. Most reviewers can't edit the Item master, so it is skipped by design, and the description-based learning
+  still happens. It was logged as an error every time: about 140 rows in 11 days on one site, noise in every after-deploy
+  check. The skip now goes to the app log only.
+
 ## [1.14.2] — 2026-11-06
 
 Patch release, forced by Google retiring Gemini 2.5 Flash on 1 December 2026. Nothing changes on screen.

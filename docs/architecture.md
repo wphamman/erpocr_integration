@@ -244,6 +244,7 @@ Studio → Billing, or set a low-balance alert on the billing account.
 - **VAT Tax Template**: Applied when OCR detects tax on the invoice
 - **Non-VAT Tax Template**: Applied when no tax detected (foreign/non-VAT suppliers)
 - **Import (Actual VAT) Tax Template**: Actual-charge template for customs/import invoices (e.g. "9 - Import with Std VAT"). Auto-selected instead of the VAT template when the extracted VAT is far from the standard percentage of the subtotal (customs brokers bill import VAT as a fixed amount); the extracted amount is injected into the template's Actual row. Unset → old behavior.
+- **This Company Is Not VAT-Registered** (`company_not_vat_registered`, ADR-0026): for a company that can't claim VAT back — the VAT on an invoice is booked into each line's cost (lines scaled to the invoice total), no tax template or VAT row. Off by default.
 - **Default Item**: Non-stock item used for unmatched line items (OCR description becomes the item description)
 - **Default Credit Account**: Default credit account for Journal Entries (e.g., Accounts Payable, Petty Cash, Bank)
 - **Matching Threshold**: Minimum similarity score (0-100) for fuzzy matching (default: 80)
