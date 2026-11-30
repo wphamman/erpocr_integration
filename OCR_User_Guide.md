@@ -58,6 +58,7 @@ bench restart
 |---|---|
 | **VAT Tax Template** | Your VAT purchase tax template (applied when tax is detected on the invoice) |
 | **Non-VAT Tax Template** | Your non-VAT template (applied when no tax is detected) |
+| **This Company Is Not VAT-Registered** | Tick only if this company can't claim VAT back: the VAT on each invoice is then included in each line's cost, with no separate VAT line |
 
 **Matching**
 

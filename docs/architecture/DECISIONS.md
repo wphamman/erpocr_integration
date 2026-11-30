@@ -477,3 +477,31 @@
   - Watch the first week on SP, Cactus and Empire Vending: supplier match rate, the auto-draft rate and Error counts.
   - The first real delivery note on any site will also be the first run of that pipeline on this model.
   - The sample is small (23 documents). Re-test if a later Google redirect changes the model again.
+
+## ADR-0026 — A company that is not VAT-registered books VAT inside each line, not as a tax row
+- **Status:** Accepted 2026-11-30 (the MD's ruling, given in the coordinator's chat and in this seat's session) ·
+  ships in the release after v1.14.2
+- **Context:** Two small sister companies on the erp-small server are not VAT-registered, but their suppliers charge
+  15% VAT. The app adds VAT only through a Purchase Taxes and Charges Template:
+  - With the setup wizard's "South Africa Tax" template, the VAT landed in a VAT account the company can never claim.
+  - With no template, most drafts came out 15% short, because tax invoices print their lines without VAT.
+
+  The MD ruled: "On businesses not registered for VAT, VAT shouldn't be treated separately. It's just part of the
+  income and expenses they are charged on."
+- **Decision:**
+  - A per-site OCR Settings Check, `company_not_vat_registered` (one company per site). When it is on:
+    - `_select_tax_template` picks no template.
+    - The PI, PR and JE builders add no tax rows or VAT line.
+    - When the invoice shows VAT and its lines are exclusive (the existing `_detect_tax_inclusive_rates`), each line's
+      effective total is scaled by `total_amount / Σ lines`, across ALL the record's lines, so a partial PR still
+      gives each line its own share. The rounding remainder goes on the largest line, so the full set sums to the
+      invoice total.
+  - The auto-draft totals gate is unchanged: it checks the printed lines against the printed subtotal, which the
+    scaling preserves.
+- **Consequences:**
+  - Off by default, so VAT-registered sites behave exactly as before.
+  - On sites switched on, an operator-picked tax template on an OCR Import is ignored at creation.
+  - With qty > 1, ERPNext's own rate rounding can still leave a line a cent off; this is the known v1.10.2 limitation,
+    unchanged.
+  - Fleet-slip PIs are out of scope: the fleet pipeline isn't used on these sites.
+  - Rejected: a "VAT not claimable" expense template. It would be a separate VAT row, which the ruling excludes.

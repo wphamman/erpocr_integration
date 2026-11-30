@@ -483,9 +483,13 @@ def _select_tax_template(settings, subtotal: float, tax_amount: float):
 	  Actual import VAT and the Actual-charge import template is the right one
 	  (create_purchase_invoice injects the extracted amount into its Actual row).
 
+	- The company is not VAT-registered (`company_not_vat_registered`) → none.
+
 	Fails safe: any lookup/shape problem falls back to the default template
 	(pre-existing behavior).
 	"""
+	if getattr(settings, "company_not_vat_registered", 0):
+		return None  # VAT is booked into the lines, never as a tax row
 	if tax_amount <= 0:
 		return settings.non_vat_tax_template
 
