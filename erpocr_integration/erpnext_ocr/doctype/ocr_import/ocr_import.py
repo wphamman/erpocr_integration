@@ -229,6 +229,9 @@ def _vat_inclusive_line_totals(ocr_import, settings) -> dict | None:
 	remainder goes on the largest line, so the full set sums to `total_amount`
 	exactly. Returns None when there is nothing to add: the switch is off, the
 	invoice shows no VAT, or its lines already include VAT (existing detector).
+	Throws when the invoice shows VAT but its lines carry no amount to spread it
+	over: building a zero document with the VAT silently dropped is worse than
+	asking the reviewer to fix the lines (external review, v1.14.3).
 	"""
 	if not settings.get("company_not_vat_registered"):
 		return None
@@ -238,7 +241,12 @@ def _vat_inclusive_line_totals(ocr_import, settings) -> dict | None:
 	nets = [(item, _effective_line_total(item)) for item in ocr_import.items]
 	net_sum = sum(net for _item, net in nets)
 	if net_sum <= 0:
-		return None
+		frappe.throw(
+			_(
+				"This company is not VAT-registered, so the invoice's VAT ({0}) is booked into "
+				"the line amounts, but the lines add up to {1}. Correct the line amounts first."
+			).format(f"{flt(ocr_import.tax_amount):.2f}", f"{net_sum:.2f}")
+		)
 	factor = total_amount / net_sum
 	gross = {id(item): flt(net * factor, 2) for item, net in nets}
 	largest = max(nets, key=lambda pair: abs(pair[1]))[0]

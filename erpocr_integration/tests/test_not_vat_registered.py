@@ -68,6 +68,18 @@ class TestVatInclusiveLineTotals:
 		doc = _exclusive_invoice(tax_amount=0, total_amount=1000.00)
 		assert _vat_inclusive_line_totals(doc, _not_registered(sample_settings)) is None
 
+	def test_vat_with_no_line_amounts_is_refused_not_dropped(self, mock_frappe, sample_settings):
+		mock_frappe.throw.side_effect = Exception("refused")
+		doc = _exclusive_invoice(items=[_make_item(rate=0, qty=1, amount=0)])
+		try:
+			_vat_inclusive_line_totals(doc, _not_registered(sample_settings))
+		except Exception as exc:
+			assert str(exc) == "refused"
+		else:
+			raise AssertionError("a VAT invoice with zero lines must not build silently")
+		assert "Correct the line amounts" in mock_frappe.throw.call_args[0][0]
+		mock_frappe.throw.side_effect = None
+
 	def test_switch_off_changes_nothing(self, sample_settings):
 		assert _vat_inclusive_line_totals(_exclusive_invoice(), sample_settings) is None
 
