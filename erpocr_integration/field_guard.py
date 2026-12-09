@@ -30,6 +30,18 @@ SERVER_OWNED_FIELDS = (
 )
 
 
+# Of those, the ones that point at a file. A client-created record (REST POST, Desk
+# "New") may not set them at all: a retry would fetch whatever they point at. The
+# others have harmless defaults (source_type, drive_retry_count) or no effect alone.
+FILE_POINTER_FIELDS = (
+	"drive_file_id",
+	"drive_link",
+	"drive_folder_path",
+	"email_message_id",
+	"client_request_id",
+)
+
+
 def fit(value, length: int = DATA_FIELD_LENGTH) -> str:
 	"""Return value as a string with no angle brackets, cut to length (None becomes "").
 
@@ -48,9 +60,20 @@ def refuse_client_changes(doc) -> None:
 
 	Server code that saves through the document API passes ignore_permissions=True,
 	which sets doc.flags.ignore_permissions. A Desk save, a REST PUT and
-	frappe.client.set_value do not, so they cannot change these fields.
+	frappe.client.set_value do not, so they cannot change these fields. A client
+	insert may not set a file pointer at all (outside review of v1.14.5).
 	"""
-	if doc.is_new() or doc.flags.ignore_permissions:
+	if doc.flags.ignore_permissions:
+		return
+	if doc.is_new():
+		supplied = [field for field in FILE_POINTER_FIELDS if getattr(doc, field, None)]
+		if supplied:
+			frappe.throw(
+				_("These fields are set by the system and cannot be supplied: {0}").format(
+					", ".join(supplied)
+				),
+				frappe.PermissionError,
+			)
 		return
 	before = doc.get_doc_before_save()
 	if not before:

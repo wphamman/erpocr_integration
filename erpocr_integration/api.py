@@ -564,8 +564,8 @@ def _populate_ocr_import(ocr_import, extracted_data: dict, settings, drive_resul
 			"items",
 			{
 				"description_ocr": description,
-				"product_code": product_code[:140] if product_code else "",
-				"item_name": description[:140],
+				"product_code": fit(product_code),
+				"item_name": fit(description),
 				"qty": line.get("quantity", 1.0),
 				"rate": line.get("unit_price", 0.0),
 				"discount_percentage": line.get("discount_percentage") or 0.0,
