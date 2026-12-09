@@ -5,6 +5,8 @@ not fuzzy), automatically creates the PI/PR draft — eliminating the manual
 "review and click Create" ceremony.
 """
 
+import html
+
 import frappe
 from frappe.utils import flt
 
@@ -351,7 +353,9 @@ def attempt_auto_draft(ocr_import, settings) -> bool:
 
 	except Exception as e:
 		# Fall back gracefully — record stays at Matched/Needs Review
-		ocr_import.auto_draft_skipped_reason = f"Auto-draft failed: {e}"
+		# Escaped: the exception text can carry OCR text and Desk shows this field
+		# (outside review of v1.14.5). Frappe also sanitises on save; this does not rely on it.
+		ocr_import.auto_draft_skipped_reason = html.escape(f"Auto-draft failed: {e}")
 		ocr_import.document_type = ""
 		ocr_import.auto_drafted = 0
 		try:

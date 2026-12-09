@@ -5,8 +5,13 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from erpocr_integration.field_guard import refuse_client_changes
+
 
 class OCRStatement(Document):
+	def validate(self):
+		refuse_client_changes(self)
+
 	@frappe.whitelist(methods=["POST"])
 	def mark_reviewed(self):
 		"""Mark this statement as reviewed by the user."""

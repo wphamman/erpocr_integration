@@ -13,6 +13,7 @@ Mirrors the structure of api.py but for the OCR Delivery Note workflow:
 import frappe
 from frappe import _
 
+from erpocr_integration.field_guard import fit
 from erpocr_integration.tasks.billing_alert import drive_give_back_fields
 
 
@@ -105,11 +106,11 @@ def _populate_ocr_dn(ocr_dn, extracted_data: dict, settings):
 	header = extracted_data.get("header_fields", {})
 	line_items = extracted_data.get("line_items", [])
 
-	ocr_dn.supplier_name_ocr = header.get("supplier_name", "")
-	ocr_dn.delivery_note_number = header.get("delivery_note_number", "")
+	ocr_dn.supplier_name_ocr = fit(header.get("supplier_name", ""))
+	ocr_dn.delivery_note_number = fit(header.get("delivery_note_number", ""))
 	ocr_dn.delivery_date = header.get("delivery_date") or None
-	ocr_dn.vehicle_number = header.get("vehicle_number", "")
-	ocr_dn.driver_name = header.get("driver_name", "")
+	ocr_dn.vehicle_number = fit(header.get("vehicle_number", ""))
+	ocr_dn.driver_name = fit(header.get("driver_name", ""))
 
 	try:
 		raw_confidence = float(header.get("confidence") or 0.0)
@@ -128,7 +129,7 @@ def _populate_ocr_dn(ocr_dn, extracted_data: dict, settings):
 			"items",
 			{
 				"description_ocr": description,
-				"item_name": (product_code or description)[:140],
+				"item_name": fit(product_code or description),
 				"qty": line.get("quantity", 1.0),
 				"uom": line.get("unit", ""),
 				"match_status": "Unmatched",

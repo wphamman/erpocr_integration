@@ -3,6 +3,7 @@
 import frappe
 from frappe import _
 
+from erpocr_integration.field_guard import fit
 from erpocr_integration.tasks.billing_alert import drive_give_back_fields
 
 
@@ -86,7 +87,7 @@ def _populate_ocr_statement(ocr_statement, extracted: dict) -> None:
 	"""Populate OCR Statement with extracted data."""
 	header = extracted.get("header_fields", {})
 
-	ocr_statement.supplier_name_ocr = header.get("supplier_name", "")
+	ocr_statement.supplier_name_ocr = fit(header.get("supplier_name", ""))
 	ocr_statement.statement_date = header.get("statement_date")
 	ocr_statement.period_from = header.get("period_from")
 	ocr_statement.period_to = header.get("period_to")
@@ -100,9 +101,9 @@ def _populate_ocr_statement(ocr_statement, extracted: dict) -> None:
 		ocr_statement.append(
 			"items",
 			{
-				"reference": txn.get("reference", ""),
+				"reference": fit(txn.get("reference", "")),
 				"transaction_date": txn.get("date"),
-				"description": txn.get("description", ""),
+				"description": fit(txn.get("description", "")),
 				"debit": txn.get("debit") or 0.0,
 				"credit": txn.get("credit") or 0.0,
 				"balance": txn.get("balance") or 0.0,

@@ -126,6 +126,7 @@
 		},
 		{
 			"fieldname": "drive_file_id",
+			"no_copy": 1,
 			"fieldtype": "Data",
 			"label": "Drive File ID",
 			"read_only": 1,
@@ -143,6 +144,7 @@
 		},
 		{
 			"fieldname": "drive_link",
+			"no_copy": 1,
 			"fieldtype": "Data",
 			"label": "Drive Link",
 			"read_only": 1,
@@ -154,6 +156,7 @@
 		},
 		{
 			"fieldname": "drive_folder_path",
+			"no_copy": 1,
 			"fieldtype": "Data",
 			"label": "Archive Folder Path",
 			"read_only": 1,

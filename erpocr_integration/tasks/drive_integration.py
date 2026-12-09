@@ -12,6 +12,7 @@ This module handles:
 - Scanning a Drive inbox folder for new invoice files
 """
 
+import html
 import json
 
 import frappe
@@ -63,7 +64,9 @@ def _record_drive_scan_failure(
 		doc_data["source_filename"] = filename
 	# OCR Import / OCR Delivery Note's error_log is a Link; Fleet Slip's is Small Text.
 	if doctype == "OCR Fleet Slip":
-		doc_data["error_log"] = error_message
+		# Small Text that Desk renders as HTML: escape the Drive file name in it
+		# (security scan 2026-12-03, F1).
+		doc_data["error_log"] = html.escape(error_message)
 	elif err_log_name:
 		doc_data["error_log"] = err_log_name
 
@@ -363,6 +366,53 @@ def _get_or_create_folder(service, folder_name: str, parent_folder_id: str) -> s
 		raise
 
 
+# Folders the app owns. A file the app downloads or moves must sit inside one of them
+# (security scan 2026-12-03, F3): a retry must never fetch or move any other file the
+# service account can reach.
+_OCR_FOLDER_SETTINGS = (
+	"drive_scan_folder_id",
+	"drive_archive_folder_id",
+	"dn_scan_folder_id",
+	"dn_archive_folder_id",
+	"fleet_scan_folder_id",
+)
+# Archive files sit at <archive>/<Year>/<Month>/<Supplier>/<file>: 4 levels. 6 leaves room.
+_MAX_FOLDER_DEPTH = 6
+
+
+def _file_in_ocr_folders(service, file_id: str, settings) -> bool:
+	"""True if file_id sits inside one of the configured OCR folders (any depth up to 6).
+
+	Walks up the parent chain. An API error is not caught here: the callers' own
+	error handling treats it as a failed download or move.
+	"""
+	allowed = {settings.get(field) for field in _OCR_FOLDER_SETTINGS} - {None, ""}
+	if not allowed or not file_id:
+		return False
+	current = [file_id]
+	seen = set(current)
+	for _level in range(_MAX_FOLDER_DEPTH):
+		next_level = []
+		for node in current:
+			info = service.files().get(fileId=node, fields="parents", supportsAllDrives=True).execute()
+			parents = list(info.get("parents") or [])
+			if allowed.intersection(parents):
+				return True
+			next_level.extend(p for p in parents if p not in seen)
+		seen.update(next_level)
+		current = next_level
+		if not current:
+			return False
+	return False
+
+
+def _log_outside_folders(file_id: str, action: str) -> None:
+	frappe.log_error(
+		title="Drive File Outside OCR Folders",
+		message=f"Refused to {action} Drive file {file_id}: it is not inside a configured OCR scan or archive folder.",
+	)
+
+
 def download_file_from_drive(file_id: str) -> bytes | None:
 	"""
 	Download a file from Google Drive by its file ID.
@@ -385,6 +435,9 @@ def download_file_from_drive(file_id: str) -> bytes | None:
 		from googleapiclient.http import MediaIoBaseDownload
 
 		service = _get_drive_service(sa_json)
+		if not _file_in_ocr_folders(service, file_id, settings):
+			_log_outside_folders(file_id, "download")
+			return None
 		request = service.files().get_media(fileId=file_id, supportsAllDrives=True)
 
 		buffer = BytesIO()
@@ -779,6 +832,10 @@ def move_file_to_archive(
 
 	try:
 		service = _get_drive_service(sa_json)
+
+		if not _file_in_ocr_folders(service, file_id, settings):
+			_log_outside_folders(file_id, "move")
+			return {"file_id": file_id, "shareable_link": None, "folder_path": None}
 
 		# Build archive folder structure (Year/Month/Supplier)
 		folder_path, target_folder_id = _build_folder_structure(

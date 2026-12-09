@@ -1012,8 +1012,27 @@ class TestFleetGeminiProcess:
 		mock_frappe.db.set_value.assert_any_call(
 			"OCR Fleet Slip",
 			"OCR-FS-00001",
-			{"status": "Error", "error_log": "API failure"},
+			{"status": "Error", "error_log": "Extraction failed (Exception). See the Error Log for details."},
 		)
+
+	@patch("erpocr_integration.tasks.gemini_extract.extract_fleet_slip_data")
+	def test_extraction_failure_never_stores_exception_text(self, mock_extract, mock_frappe):
+		"""F1 (security scan 2026-12-03): OCR text in an exception must not reach error_log."""
+		from erpocr_integration.fleet_api import fleet_gemini_process
+
+		mock_frappe.get_doc.return_value = MagicMock(drive_file_id=None)
+		mock_extract.side_effect = Exception("<img src=x onerror=alert(1)> merchant too long")
+
+		fleet_gemini_process(file_content=b"%PDF", filename="bad_slip.pdf", ocr_fleet_name="OCR-FS-00001")
+
+		stored = [
+			c.args[2]["error_log"]
+			for c in mock_frappe.db.set_value.call_args_list
+			if len(c.args) == 3 and isinstance(c.args[2], dict) and "error_log" in c.args[2]
+		]
+		assert stored, "error_log was not written"
+		for value in stored:
+			assert "<" not in value and "onerror" not in value
 
 	@patch("erpocr_integration.tasks.gemini_extract.extract_fleet_slip_data")
 	@patch("erpocr_integration.fleet_api._run_fleet_matching")

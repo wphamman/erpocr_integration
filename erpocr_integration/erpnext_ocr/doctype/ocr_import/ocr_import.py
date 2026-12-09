@@ -8,6 +8,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt
 
+from erpocr_integration.field_guard import refuse_client_changes
+
 # Month names used by _extract_service_pattern to strip variable date parts
 _MONTH_NAMES = frozenset(
 	{
@@ -744,6 +746,9 @@ def _upsert_service_mapping(
 
 
 class OCRImport(Document):
+	def validate(self):
+		refuse_client_changes(self)
+
 	def before_save(self):
 		self._update_status()
 

@@ -2,6 +2,29 @@
 
 All notable changes to the ERPNext OCR Integration app are documented here. Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.14.5] — 2026-12-09
+
+Security release: closes the three findings of the security scan of 3 December 2026, plus three more from its outside
+review. Nothing changes for someone using the app as intended.
+
+### Security
+- **Text read off a document can no longer run as a script in Desk.** A failed fleet-slip extraction, a failed
+  auto-record and a failed auto-draft each saved the error text into a field that Desk shows as HTML, and that text can
+  carry words read off the document. The fleet slip now stores a fixed message naming only the kind of error, and the
+  auto-record and auto-draft reasons are escaped. The pop-up shown when an extraction fails now says "Extraction failed.
+  See the Error Log for details." and no longer repeats the error text.
+- **The fields that say where a record's file came from can only be set by the app.** These are the Drive file ID, link
+  and folder, the email message ID, the source, the file name, the retry count and the phone upload's request ID, on
+  OCR Import, OCR Delivery Note, OCR Fleet Slip and OCR Statement. Before, anyone who could edit a record could point it
+  at another Drive file through the API, and a retry would then download that file and move it into the OCR archive. A
+  Desk or API save may no longer change them, and a record created through Desk or the API may not set the file ones.
+  "Duplicate" still works: a copy starts without them.
+- **The app only downloads or moves Drive files inside its own folders.** A file outside the configured scan and archive
+  folders is refused, with an Error Log entry "Drive File Outside OCR Folders".
+- **Long text read off a document no longer fails the save.** Header fields and line-item names and codes are cut to
+  their field length, with angle brackets removed first, because Frappe can make such text longer after it checks the
+  length.
+
 ## [1.14.4] — 2026-11-30
 
 Corrective release for 1.14.3, from its outside review.
