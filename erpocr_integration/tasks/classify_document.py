@@ -114,19 +114,14 @@ def _call_classification_api(
 
 	headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
 
-	# v1.14.6 (audit 2026-12-09 #5): retry a 429/5xx or a timeout briefly. Without
-	# it one transient error sent a supplier statement down the invoice pipeline.
-	# Waits stay short on purpose: this runs inside the Drive poll, file by file,
-	# so the extractor's long 429 backoff would stall the whole poll.
+	# v1.14.6 (audit 2026-12-09 #5): retry a 429/5xx reply briefly. Without it one
+	# transient error sent a supplier statement down the invoice pipeline. This runs
+	# inside the Drive poll (300 s job), file by file, so the waits stay short and a
+	# timeout is NOT retried: three 30 s timeouts per file could overrun the poll
+	# (outside review of v1.14.6). A timeout costs what it did before.
 	for attempt in range(len(_RETRY_WAITS) + 1):
 		last_try = attempt == len(_RETRY_WAITS)
-		try:
-			response = requests.post(url, json=payload, headers=headers, timeout=30)
-		except requests.exceptions.Timeout:
-			if last_try:
-				raise
-			time.sleep(_RETRY_WAITS[attempt])
-			continue
+		response = requests.post(url, json=payload, headers=headers, timeout=30)
 		try:
 			response.raise_for_status()
 		except requests.exceptions.HTTPError:
