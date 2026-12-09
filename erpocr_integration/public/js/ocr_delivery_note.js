@@ -204,7 +204,7 @@ function dn_show_po_selection_dialog(frm, purchase_orders) {
 	let esc = frappe.utils.escape_html;
 	let rows = purchase_orders.map(function(po) {
 		return `<tr>
-			<td><a href="/app/purchase-order/${encodeURIComponent(po.name)}" target="_blank">${esc(po.name)}</a></td>
+			<td><a href="${frappe.utils.get_form_link("Purchase Order", po.name)}" target="_blank">${esc(po.name)}</a></td>
 			<td>${esc(po.transaction_date)}</td>
 			<td>${format_currency(po.grand_total)}</td>
 			<td>${esc(po.status)}</td>
@@ -378,10 +378,10 @@ function dn_set_status_intro(frm) {
 	} else if (doc.status === 'Draft Created') {
 		let link = '';
 		if (doc.purchase_order_result) {
-			link = `<a href="/app/purchase-order/${encodeURIComponent(doc.purchase_order_result)}">${frappe.utils.escape_html(doc.purchase_order_result)}</a>`;
+			link = `<a href="${frappe.utils.get_form_link("Purchase Order", doc.purchase_order_result)}">${frappe.utils.escape_html(doc.purchase_order_result)}</a>`;
 			frm.set_intro(__('Draft Purchase Order {0} created. Submit it when ready, or use Actions > Unlink & Reset to start over.', [link]), 'blue');
 		} else if (doc.purchase_receipt) {
-			link = `<a href="/app/purchase-receipt/${encodeURIComponent(doc.purchase_receipt)}">${frappe.utils.escape_html(doc.purchase_receipt)}</a>`;
+			link = `<a href="${frappe.utils.get_form_link("Purchase Receipt", doc.purchase_receipt)}">${frappe.utils.escape_html(doc.purchase_receipt)}</a>`;
 			frm.set_intro(__('Draft Purchase Receipt {0} created. Submit it when ready, or use Actions > Unlink & Reset to start over.', [link]), 'blue');
 		} else {
 			frm.set_intro(__('Draft created.'), 'blue');
@@ -391,10 +391,10 @@ function dn_set_status_intro(frm) {
 	} else if (doc.status === 'Completed') {
 		let link = '';
 		if (doc.purchase_order_result) {
-			link = `<a href="/app/purchase-order/${encodeURIComponent(doc.purchase_order_result)}">${frappe.utils.escape_html(doc.purchase_order_result)}</a>`;
+			link = `<a href="${frappe.utils.get_form_link("Purchase Order", doc.purchase_order_result)}">${frappe.utils.escape_html(doc.purchase_order_result)}</a>`;
 			frm.set_intro(__('Purchase Order {0} submitted.', [link]), 'green');
 		} else if (doc.purchase_receipt) {
-			link = `<a href="/app/purchase-receipt/${encodeURIComponent(doc.purchase_receipt)}">${frappe.utils.escape_html(doc.purchase_receipt)}</a>`;
+			link = `<a href="${frappe.utils.get_form_link("Purchase Receipt", doc.purchase_receipt)}">${frappe.utils.escape_html(doc.purchase_receipt)}</a>`;
 			frm.set_intro(__('Purchase Receipt {0} submitted.', [link]), 'green');
 		} else {
 			frm.set_intro(__('Completed.'), 'green');

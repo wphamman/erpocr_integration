@@ -518,7 +518,7 @@ function build_po_list_html(purchase_orders) {
 	let esc = frappe.utils.escape_html;
 	let rows = purchase_orders.map(function(po) {
 		return `<tr>
-			<td><a href="/app/purchase-order/${encodeURIComponent(po.name)}" target="_blank">${esc(po.name)}</a></td>
+			<td><a href="${frappe.utils.get_form_link("Purchase Order", po.name)}" target="_blank">${esc(po.name)}</a></td>
 			<td>${esc(po.transaction_date)}</td>
 			<td>${format_currency(po.grand_total)}</td>
 			<td>${esc(po.status)}</td>
@@ -653,7 +653,7 @@ function build_pr_list_html(purchase_receipts) {
 	let esc = frappe.utils.escape_html;
 	let rows = purchase_receipts.map(function(pr) {
 		return `<tr>
-			<td><a href="/app/purchase-receipt/${encodeURIComponent(pr.name)}" target="_blank">${esc(pr.name)}</a></td>
+			<td><a href="${frappe.utils.get_form_link("Purchase Receipt", pr.name)}" target="_blank">${esc(pr.name)}</a></td>
 			<td>${esc(pr.posting_date)}</td>
 			<td>${esc(pr.status)}</td>
 			<td><button class="btn btn-xs btn-default select-pr-btn" data-pr="${esc(pr.name)}">${__('Select')}</button></td>
@@ -775,13 +775,13 @@ function set_status_intro(frm) {
 		// Show link to created draft + hint about Unlink
 		let link = '';
 		if (doc.purchase_invoice) {
-			link = `<a href="/app/purchase-invoice/${encodeURIComponent(doc.purchase_invoice)}">${frappe.utils.escape_html(doc.purchase_invoice)}</a>`;
+			link = `<a href="${frappe.utils.get_form_link("Purchase Invoice", doc.purchase_invoice)}">${frappe.utils.escape_html(doc.purchase_invoice)}</a>`;
 			frm.set_intro(__('Draft Purchase Invoice {0} created. Submit it to complete, or use Actions > Unlink & Reset to start over.', [link]), 'blue');
 		} else if (doc.purchase_receipt) {
-			link = `<a href="/app/purchase-receipt/${encodeURIComponent(doc.purchase_receipt)}">${frappe.utils.escape_html(doc.purchase_receipt)}</a>`;
+			link = `<a href="${frappe.utils.get_form_link("Purchase Receipt", doc.purchase_receipt)}">${frappe.utils.escape_html(doc.purchase_receipt)}</a>`;
 			frm.set_intro(__('Draft Purchase Receipt {0} created. Submit it to complete, or use Actions > Unlink & Reset to start over.', [link]), 'blue');
 		} else if (doc.journal_entry) {
-			link = `<a href="/app/journal-entry/${encodeURIComponent(doc.journal_entry)}">${frappe.utils.escape_html(doc.journal_entry)}</a>`;
+			link = `<a href="${frappe.utils.get_form_link("Journal Entry", doc.journal_entry)}">${frappe.utils.escape_html(doc.journal_entry)}</a>`;
 			frm.set_intro(__('Draft Journal Entry {0} created. Submit it to complete, or use Actions > Unlink & Reset to start over.', [link]), 'blue');
 		} else {
 			frm.set_intro(__('Draft created.'), 'blue');
@@ -792,13 +792,13 @@ function set_status_intro(frm) {
 		// Show link to submitted document
 		let link = '';
 		if (doc.purchase_invoice) {
-			link = `<a href="/app/purchase-invoice/${encodeURIComponent(doc.purchase_invoice)}">${frappe.utils.escape_html(doc.purchase_invoice)}</a>`;
+			link = `<a href="${frappe.utils.get_form_link("Purchase Invoice", doc.purchase_invoice)}">${frappe.utils.escape_html(doc.purchase_invoice)}</a>`;
 			frm.set_intro(__('Purchase Invoice {0} submitted.', [link]), 'green');
 		} else if (doc.purchase_receipt) {
-			link = `<a href="/app/purchase-receipt/${encodeURIComponent(doc.purchase_receipt)}">${frappe.utils.escape_html(doc.purchase_receipt)}</a>`;
+			link = `<a href="${frappe.utils.get_form_link("Purchase Receipt", doc.purchase_receipt)}">${frappe.utils.escape_html(doc.purchase_receipt)}</a>`;
 			frm.set_intro(__('Purchase Receipt {0} submitted.', [link]), 'green');
 		} else if (doc.journal_entry) {
-			link = `<a href="/app/journal-entry/${encodeURIComponent(doc.journal_entry)}">${frappe.utils.escape_html(doc.journal_entry)}</a>`;
+			link = `<a href="${frappe.utils.get_form_link("Journal Entry", doc.journal_entry)}">${frappe.utils.escape_html(doc.journal_entry)}</a>`;
 			frm.set_intro(__('Journal Entry {0} submitted.', [link]), 'green');
 		} else {
 			frm.set_intro(__('Completed.'), 'green');
@@ -846,8 +846,7 @@ function create_document(frm, doc_type, method_name) {
 				let esc = frappe.utils.escape_html;
 				let lines = r.message.map(function(d) {
 					let doctype = d.doctype || 'OCR Import';
-					let slug = frappe.router.slug(doctype);
-					let link = `/app/${slug}/${encodeURIComponent(d.name)}`;
+					let link = frappe.utils.get_form_link(doctype, d.name);
 					return `<li><a href="${link}" target="_blank">${esc(d.name)}</a> — ${esc(doctype)} ${esc(d.status)} (${esc(d.match_reason)})</li>`;
 				}).join('');
 				frappe.confirm(
@@ -878,8 +877,7 @@ function check_and_show_duplicates(frm) {
 				let esc = frappe.utils.escape_html;
 				let lines = r.message.map(function(d) {
 					let doctype = d.doctype || 'OCR Import';
-					let slug = frappe.router.slug(doctype);
-					let link = `/app/${slug}/${encodeURIComponent(d.name)}`;
+					let link = frappe.utils.get_form_link(doctype, d.name);
 					return `<a href="${link}">${esc(d.name)}</a> (${esc(doctype)} ${esc(d.status)} — ${esc(d.match_reason)})`;
 				}).join(', ');
 				let html = `<div class="ocr-duplicate-warning form-message orange">
