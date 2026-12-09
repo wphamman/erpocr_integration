@@ -376,6 +376,8 @@ def gemini_process(
 							"OCR Import",
 							doc_name,
 							{
+								# A cross-drive move returns the archive copy's ID (v1.14.6).
+								"drive_file_id": drive_result.get("file_id") or existing_drive_file_id,
 								"drive_link": drive_result.get("shareable_link"),
 								"drive_folder_path": drive_result.get("folder_path"),
 							},

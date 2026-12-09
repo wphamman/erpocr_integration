@@ -147,3 +147,36 @@ class TestDeliveryNoteLearning:
 		doc = _dn(items=[_row(description_ocr="x" * 141)])
 		doc.on_update()
 		mock_frappe.get_doc.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Cross-drive archive: the record keeps the archive copy's ID (outside review)
+# ---------------------------------------------------------------------------
+
+
+def test_dn_stores_the_archive_copy_id(mock_frappe):
+	import erpocr_integration.dn_api as dn_api
+	import erpocr_integration.tasks.drive_integration as drive
+
+	mock_frappe.db.set_value = MagicMock()
+	mock_frappe.get_doc = MagicMock(
+		return_value=MagicMock(drive_file_id="original", supplier_name_ocr="Acme", delivery_date=None)
+	)
+	moved = {"file_id": "archive-copy", "shareable_link": "link", "folder_path": "2026/12/Acme"}
+	with (
+		patch.object(gx, "extract_delivery_note_data", return_value={"header_fields": {}, "line_items": []}),
+		patch.object(dn_api, "_populate_ocr_dn"),
+		patch.object(dn_api, "_run_dn_matching"),
+		patch.object(drive, "move_file_to_archive", return_value=moved),
+	):
+		dn_api.dn_gemini_process(file_content=b"%PDF", filename="dn.pdf", ocr_dn_name="OCR-DN-1")
+	written = [
+		c.args[2]
+		for c in mock_frappe.db.set_value.call_args_list
+		if len(c.args) > 2 and isinstance(c.args[2], dict)
+	]
+	assert {
+		"drive_file_id": "archive-copy",
+		"drive_link": "link",
+		"drive_folder_path": "2026/12/Acme",
+	} in written

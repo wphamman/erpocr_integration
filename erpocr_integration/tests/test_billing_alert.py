@@ -201,6 +201,35 @@ class TestClassifier:
 		assert post.call_count == 1
 		sleep.assert_not_called()
 
+	def test_classifier_slow_500_is_not_retried(self, mock_frappe):
+		"""Outside review of v1.14.6 pass 2: a 500 after ~30 s must not be retried."""
+		import erpocr_integration.tasks.classify_document as cd
+
+		settings = SimpleNamespace(gemini_model="m")
+		settings.get_password = MagicMock(return_value="fake-key")
+		mock_frappe.get_single.return_value = settings
+		with (
+			patch.object(cd.requests, "post", return_value=_response(500, {})) as post,
+			patch.object(cd.time, "sleep") as sleep,
+			patch.object(cd.time, "monotonic", side_effect=[0.0, 29.9]),
+		):
+			assert cd.classify_document(b"x", "f.pdf") == ("invoice", 0.0)
+		assert post.call_count == 1
+		sleep.assert_not_called()
+
+	def test_classifier_retries_use_a_short_timeout(self, mock_frappe):
+		import erpocr_integration.tasks.classify_document as cd
+
+		settings = SimpleNamespace(gemini_model="m")
+		settings.get_password = MagicMock(return_value="fake-key")
+		mock_frappe.get_single.return_value = settings
+		with (
+			patch.object(cd.requests, "post", return_value=_response(500, {})) as post,
+			patch.object(cd.time, "sleep"),
+		):
+			cd.classify_document(b"x", "f.pdf")
+		assert [c.kwargs["timeout"] for c in post.call_args_list] == [30, 10, 10]
+
 	def test_classifier_402_is_never_retried(self, mock_frappe):
 		import erpocr_integration.tasks.classify_document as cd
 

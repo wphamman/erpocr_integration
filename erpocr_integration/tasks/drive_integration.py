@@ -879,7 +879,23 @@ def move_file_to_archive(
 			# Manager, which the service account does not hold and will not be given
 			# (security ruling 2026-12-09). Content Manager may trash; the shared drive
 			# keeps it restorable for 30 days, and the polls skip trashed files.
-			service.files().update(fileId=file_id, body={"trashed": True}, supportsAllDrives=True).execute()
+			try:
+				service.files().update(
+					fileId=file_id, body={"trashed": True}, supportsAllDrives=True
+				).execute()
+			except Exception as trash_error:
+				# The copy is archived; only the trash failed. Return the copy's link and
+				# folder so the record points at the archive, but keep the ORIGINAL's ID:
+				# the poll dedups on it, so the original is not imported again while it
+				# waits to be trashed by hand (outside review of v1.14.6).
+				frappe.log_error(
+					title="Drive Original Not Trashed",
+					message=(
+						f"Archived Drive file {file_id} as {new_file_id} in {folder_path}, but could not "
+						f"trash the original: {trash_error!s}. Trash the original by hand."
+					),
+				)
+				return {"file_id": file_id, "shareable_link": web_view_link, "folder_path": folder_path}
 			file_id = new_file_id  # Return the new copy's ID, not the trashed original
 			frappe.logger().info(
 				f"Drive: Copied {file_id} across drives to archive and trashed the original: {folder_path}"

@@ -55,6 +55,8 @@ def statement_gemini_process(
 					invoice_date=extracted["header_fields"].get("statement_date"),
 				)
 				if drive_result.get("folder_path"):
+					# A cross-drive move returns the archive copy's ID (v1.14.6).
+					ocr_statement.drive_file_id = drive_result.get("file_id") or ocr_statement.drive_file_id
 					ocr_statement.drive_link = drive_result.get("shareable_link")
 					ocr_statement.drive_folder_path = drive_result.get("folder_path")
 					ocr_statement.save(ignore_permissions=True)
