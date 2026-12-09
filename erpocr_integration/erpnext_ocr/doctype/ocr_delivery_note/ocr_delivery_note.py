@@ -10,6 +10,8 @@ from erpocr_integration.erpnext_ocr.doctype.ocr_import.ocr_import import (
 	REF_ITEM_FETCH_FIELDS,
 	_inherit_ref_fields,
 	_resolve_ocr_description,
+	_upsert_item_alias,
+	_upsert_supplier_alias,
 )
 from erpocr_integration.field_guard import refuse_client_changes
 
@@ -56,56 +58,47 @@ class OCRDeliveryNote(Document):
 			self.status = "Needs Review"
 
 	def on_update(self):
-		"""Save supplier alias when user explicitly confirms match."""
+		"""Learn aliases when the user explicitly confirms a match.
+
+		v1.14.6 (audit 2026-12-09 #1): uses the same module-level upsert helpers as
+		OCR Import (v1.11.0), so a corrected match updates a wrong alias instead of
+		being dropped, and text over 140 characters is skipped instead of failing
+		the save. As on OCR Import, only a row that changed in THIS save may rewrite
+		an existing item alias; an unrelated re-save only fills in missing aliases.
+		"""
 		if self.has_value_changed("supplier") and self.supplier and self.supplier_name_ocr:
 			if self.supplier_match_status == "Confirmed":
 				self._save_supplier_alias()
 
+		prev_rows = {}
+		try:
+			doc_before = self.get_doc_before_save()
+			if doc_before:
+				prev_rows = {
+					row.name: (row.item_code or "", row.match_status or "") for row in doc_before.items
+				}
+		except Exception:
+			prev_rows = {}
+
 		for item in self.items:
 			if item.item_code and item.description_ocr and item.match_status == "Confirmed":
-				self._save_item_alias(item)
+				row_changed = not prev_rows or prev_rows.get(item.name) != (
+					item.item_code or "",
+					item.match_status or "",
+				)
+				self._save_item_alias(item, allow_update=row_changed)
 
 	def _save_supplier_alias(self):
-		"""Save supplier alias for future auto-matching."""
-		ocr_text = self.supplier_name_ocr.strip()
-		if not ocr_text:
-			return
-		if not frappe.db.exists("OCR Supplier Alias", ocr_text):
-			frappe.get_doc(
-				{
-					"doctype": "OCR Supplier Alias",
-					"ocr_text": ocr_text,
-					"supplier": self.supplier,
-					"source": "Auto",
-				}
-			).insert(ignore_permissions=True)
+		"""Save (or correct) the supplier alias. Thin wrapper over the shared upsert."""
+		_upsert_supplier_alias(self.supplier_name_ocr, self.supplier)
 
-	def _save_item_alias(self, item):
-		"""Save item alias for future auto-matching.
+	def _save_item_alias(self, item, allow_update=True):
+		"""Save (or correct) the item alias, supplier-scoped when the supplier is known.
 
-		v1.8.0 (Q7c): OCR Item Alias is hash-named now, so existence MUST be
-		checked by ocr_text + supplier filters, never by document name (the
-		old name-based exists() would always miss post-v1.8.0 rows and insert
-		unbounded duplicates on every DN re-save). Supplier-scoped when the
-		DN's supplier is known — same learning semantics as the invoice side.
+		Thin wrapper over the shared upsert (hash-named OCR Item Alias rows are found
+		by ocr_text + supplier, newest first).
 		"""
-		ocr_text = item.description_ocr.strip()
-		if not ocr_text:
-			return
-
-		supplier = (self.supplier or "").strip()
-		filters = {"ocr_text": ocr_text, "supplier": supplier or ["is", "not set"]}
-		if frappe.get_all("OCR Item Alias", filters=filters, limit_page_length=1, ignore_permissions=True):
-			return
-		frappe.get_doc(
-			{
-				"doctype": "OCR Item Alias",
-				"ocr_text": ocr_text,
-				"supplier": supplier,
-				"item_code": item.item_code,
-				"source": "Auto",
-			}
-		).insert(ignore_permissions=True)
+		_upsert_item_alias(item.description_ocr, self.supplier, item.item_code, allow_update=allow_update)
 
 	# Stale field clearing: when supplier changes, clear PO and item-level refs
 	# (handled client-side in ocr_delivery_note.js — same pattern as OCR Import)

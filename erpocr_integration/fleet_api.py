@@ -112,6 +112,10 @@ def fleet_gemini_process(
 		frappe.logger().info(f"Fleet: Processed {filename} → {ocr_fleet_name}")
 
 	except Exception as e:
+		# Roll back the open transaction FIRST, as api.gemini_process does: the billing
+		# helper commits, and without this a half-written record would be committed
+		# with the Error status (v1.14.6, audit 2026-12-09 #2).
+		frappe.db.rollback()  # nosemgrep
 		# Billing failures must not use up the Drive retry cap (written with the Error status).
 		give_back = drive_give_back_fields(e, "OCR Fleet Slip", ocr_fleet_name)
 		frappe.db.set_value(

@@ -34,7 +34,7 @@ export default function Login() {
 				className="w-full max-w-sm space-y-4 rounded-xl border border-slate-200 bg-white p-8 shadow-sm"
 			>
 				<div>
-					<h1 className="text-lg font-semibold text-slate-900">Star Pops · Accounts</h1>
+					<h1 className="text-lg font-semibold text-slate-900">OCR Accounts</h1>
 					<p className="text-sm text-slate-500">Sign in with your ERPNext account.</p>
 				</div>
 
@@ -77,7 +77,7 @@ export default function Login() {
 				<p className="text-center text-xs text-slate-400">
 					Forgot password?{" "}
 					<a
-						href="/app/login#forgot"
+						href="/login#forgot"
 						target="_blank"
 						rel="noreferrer"
 						className="text-slate-500 underline hover:text-slate-700"

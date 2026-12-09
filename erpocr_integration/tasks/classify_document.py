@@ -7,6 +7,7 @@ error to avoid breaking the existing pipeline.
 
 import base64
 import json
+import time
 
 import frappe
 import requests
@@ -41,6 +42,16 @@ _CLASSIFICATION_SCHEMA = {
 	},
 	"required": ["document_type", "confidence"],
 }
+
+
+# Short retry for the classifier (see _call_classification_api).
+_RETRY_STATUSES = (429, 500, 503)
+_RETRY_WAITS = (2, 5)
+# Retry only after a reply this fast, and give retries a shorter timeout, so one file
+# never takes longer than the 30 s it could before v1.14.6 (outside review): worst case
+# about 5 + 2 + 5 + 5 + 10 = 27 s.
+_FAST_REPLY_SECONDS = 5
+_RETRY_TIMEOUT = 10
 
 
 def classify_document(
@@ -108,16 +119,30 @@ def _call_classification_api(
 
 	headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
 
-	response = requests.post(url, json=payload, headers=headers, timeout=30)
-	try:
-		response.raise_for_status()
-	except requests.exceptions.HTTPError:
-		if is_billing_failure(response.status_code, response.text):
-			record_billing_failure()
-			raise GeminiBillingError(
-				_("Google refused payment for the AI service (HTTP {0}).").format(response.status_code)
-			) from None
-		raise
+	# v1.14.6 (audit 2026-12-09 #5): retry a FAST 429/5xx reply briefly. Without it one
+	# transient error sent a supplier statement down the invoice pipeline. This runs
+	# inside the Drive poll (300 s job), file by file, so a timeout or a slow error
+	# reply is NOT retried (outside review of v1.14.6): it costs what it did before.
+	for attempt in range(len(_RETRY_WAITS) + 1):
+		last_try = attempt == len(_RETRY_WAITS)
+		started = time.monotonic()
+		response = requests.post(
+			url, json=payload, headers=headers, timeout=30 if attempt == 0 else _RETRY_TIMEOUT
+		)
+		fast_reply = time.monotonic() - started < _FAST_REPLY_SECONDS
+		try:
+			response.raise_for_status()
+		except requests.exceptions.HTTPError:
+			if is_billing_failure(response.status_code, response.text):
+				record_billing_failure()
+				raise GeminiBillingError(
+					_("Google refused payment for the AI service (HTTP {0}).").format(response.status_code)
+				) from None
+			if response.status_code in _RETRY_STATUSES and fast_reply and not last_try:
+				time.sleep(_RETRY_WAITS[attempt])
+				continue
+			raise
+		break
 
 	on_gemini_success()
 	data = response.json()

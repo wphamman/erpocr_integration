@@ -330,3 +330,53 @@ def test_auto_draft_failure_reason_is_escaped(mock_frappe):
 	reason = str(doc.auto_draft_skipped_reason)
 	assert reason.startswith("Auto-draft failed")
 	assert "<img" not in reason and "&lt;img" in reason
+
+
+def test_cross_drive_move_trashes_original_never_deletes(mock_frappe):
+	"""Security ruling 2026-12-09: Content Manager may trash on a shared drive; delete needs Manager."""
+	tree = {
+		"f": {"parents": ["FLEET"], "driveId": "production-drive", "name": "slip.jpg", "webViewLink": "old"},
+		"target": {"driveId": "archive-drive"},
+	}
+	service = _service(tree)
+	service.files.return_value.copy.return_value.execute.return_value = {"id": "copy", "webViewLink": "new"}
+	mock_frappe.get_single = MagicMock(return_value=_settings(drive_integration_enabled=1))
+	with (
+		patch.object(drive, "_get_drive_service", return_value=service),
+		patch.object(drive, "_build_folder_structure", return_value=("2026/12/X", "target")),
+	):
+		result = drive.move_file_to_archive("f", supplier_name="X", invoice_date="2026-12-01")
+	service.files.return_value.delete.assert_not_called()
+	service.files.return_value.update.assert_called_once_with(
+		fileId="f", body={"trashed": True}, supportsAllDrives=True
+	)
+	assert (
+		result["file_id"] == "copy"
+		and result["shareable_link"] == "new"
+		and result["folder_path"] == "2026/12/X"
+	)
+
+
+def test_cross_drive_trash_failure_keeps_original_id_and_logs(mock_frappe):
+	"""Outside review of v1.14.6 pass 2: copy archived, trash failed -> record points at the
+	copy's link but keeps the original's ID, so the poll does not import it again."""
+	tree = {
+		"f": {"parents": ["FLEET"], "driveId": "production-drive", "name": "slip.jpg", "webViewLink": "old"},
+		"target": {"driveId": "archive-drive"},
+	}
+	service = _service(tree)
+	service.files.return_value.copy.return_value.execute.return_value = {"id": "copy", "webViewLink": "new"}
+	service.files.return_value.update.return_value.execute.side_effect = Exception(
+		"insufficientFilePermissions"
+	)
+	mock_frappe.log_error = MagicMock()
+	mock_frappe.get_single = MagicMock(return_value=_settings(drive_integration_enabled=1))
+	with (
+		patch.object(drive, "_get_drive_service", return_value=service),
+		patch.object(drive, "_build_folder_structure", return_value=("2026/12/X", "target")),
+	):
+		result = drive.move_file_to_archive("f", supplier_name="X", invoice_date="2026-12-01")
+	assert result == {"file_id": "f", "shareable_link": "new", "folder_path": "2026/12/X"}
+	service.files.return_value.copy.assert_called_once()
+	titles = [c.kwargs.get("title") for c in mock_frappe.log_error.call_args_list]
+	assert "Drive Original Not Trashed" in titles

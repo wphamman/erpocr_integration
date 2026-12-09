@@ -115,7 +115,7 @@ function _confirm_and_run_bulk_pi(eligible, duplicate_map, skipped_status, listv
 			const dups = duplicate_map[n].map(d =>
 				`${esc((d.doctype || 'OCR Import'))} ${esc(d.name)} (${esc(d.match_reason)})`
 			).join('; ');
-			return `<li><a href="/app/ocr-import/${encodeURIComponent(n)}" target="_blank">${esc(n)}</a> — ${lines}</li>`;
+			return `<li><a href="${frappe.utils.get_form_link("OCR Import", n)}" target="_blank">${esc(n)}</a> — ${lines}</li>`;
 		}).join('');
 		intro = `<p><b>${__('Duplicates detected on {0} record(s):', [dup_names.length])}</b></p><ul>${lines}</ul>
 			<p>${__('Records with duplicates will be skipped. Review them individually from the form view.')}</p>`;
@@ -227,7 +227,7 @@ function _show_bulk_summary(action, succeeded, errors) {
 	let html = `<p>${__('{0} succeeded: {1}', [esc(action), succeeded])}</p>`;
 	if (errors.length) {
 		const lines = errors.map(e =>
-			`<li><a href="/app/ocr-import/${encodeURIComponent(e.name)}" target="_blank">${esc(e.name)}</a> — ${esc(e.error)}</li>`
+			`<li><a href="${frappe.utils.get_form_link("OCR Import", e.name)}" target="_blank">${esc(e.name)}</a> — ${esc(e.error)}</li>`
 		).join('');
 		html += `<p>${__('{0} failed or skipped:', [errors.length])}</p><ul>${lines}</ul>`;
 	}

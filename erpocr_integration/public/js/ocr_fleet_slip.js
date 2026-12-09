@@ -204,7 +204,7 @@ function fleet_set_status_intro(frm) {
 	} else if (status === 'Draft Created') {
 		var link = '';
 		if (frm.doc.purchase_invoice) {
-			link = '<a href="/app/purchase-invoice/' + encodeURIComponent(frm.doc.purchase_invoice) + '">' +
+			link = '<a href="' + frappe.utils.get_form_link('Purchase Invoice', frm.doc.purchase_invoice) + '">' +
 				frappe.utils.escape_html(frm.doc.purchase_invoice) + '</a>';
 		}
 		frm.set_intro(__('Draft created: {0}. Submit it to complete, or Unlink & Reset to start over.', [link]), 'blue');
@@ -213,7 +213,7 @@ function fleet_set_status_intro(frm) {
 		frm.set_intro(__('No action required') + reason, 'grey');
 	} else if (status === 'Completed') {
 		if (frm.doc.purchase_invoice) {
-			var completed_link = '<a href="/app/purchase-invoice/' + encodeURIComponent(frm.doc.purchase_invoice) + '">' +
+			var completed_link = '<a href="' + frappe.utils.get_form_link('Purchase Invoice', frm.doc.purchase_invoice) + '">' +
 				frappe.utils.escape_html(frm.doc.purchase_invoice) + '</a>';
 			frm.set_intro(__('Completed: {0}', [completed_link]), 'green');
 		} else {

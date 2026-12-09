@@ -6,6 +6,7 @@ import {
 	DOCTYPE_BY_SLUG,
 	QUEUE_CONFIG,
 	STATUS_STYLE,
+	type DocTypeKey,
 	type FrappeRow,
 	type QueueStatus,
 } from "@/lib/doctypeMeta";
@@ -29,6 +30,14 @@ export default function QueueList() {
 	if (!status || !config.statuses.includes(status)) {
 		return <Navigate to="/" replace />;
 	}
+
+	// The list hook lives in its own component so it never runs after a
+	// conditional early return (React's rules of hooks; audit 2026-12-09 #3).
+	return <QueueTable doctype={doctype} status={status} />;
+}
+
+function QueueTable({ doctype, status }: { doctype: DocTypeKey; status: QueueStatus }) {
+	const config = QUEUE_CONFIG[doctype];
 
 	const { data, isLoading, error, mutate } = useFrappeGetDocList<FrappeRow>(doctype, {
 		fields: config.fields,

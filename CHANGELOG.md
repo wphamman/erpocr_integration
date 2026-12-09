@@ -2,6 +2,31 @@
 
 All notable changes to the ERPNext OCR Integration app are documented here. Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.14.6] — 2026-12-09
+
+Bug-fix release, from a code audit of 9 December and a security ruling on the fleet archive move. Carries all of 1.14.5.
+
+### Fixed
+- **Fleet scans now leave the scan folder.** The fleet scan folder is on a different shared drive from the archive, so
+  the app copies the scan into the archive and then removes the original. Removing it needed the Manager role on that
+  drive, which the app does not have and will not be given, so every original stayed behind next to its archive copy.
+  The original now goes to that drive's trash, which the app's existing role allows; it can be restored from the trash
+  for 30 days. If the trash still fails, the record points at the archive copy and an Error Log entry "Drive Original
+  Not Trashed" names the file to trash by hand.
+- **After a move between drives, invoice, delivery-note and statement records keep the archive copy's file ID,** as
+  fleet slips already did, instead of the original's.
+- **A failed delivery-note, fleet-slip or statement extraction no longer saves half-written data.** These jobs now undo
+  their unsaved changes before marking the record as Error, as the invoice job already did.
+- **Delivery-note learning corrects a wrong alias.** Confirming a different supplier or item on a delivery note now
+  updates an existing alias instead of being ignored, and a description longer than 140 characters is skipped instead
+  of failing the save. A plain re-save does not overwrite an alias.
+- **A brief Gemini error no longer sends a supplier statement down the invoice pipeline.** The document classifier tries
+  again twice (after 2 and 5 seconds) when Gemini answers quickly with a rate-limit or server error. A timeout or a slow
+  error is not retried, so the Drive poll takes no longer than before. A payment failure is never retried.
+- **Links on the OCR forms use Frappe's own link builder,** so they follow the right path on Frappe 15 and 16.
+- **The /accounts sign-in page reads "OCR Accounts" on every site** (it said "Star Pops · Accounts"), and its
+  forgot-password link goes to /login.
+
 ## [1.14.5] — 2026-12-09
 
 Security release: closes the three findings of the security scan of 3 December 2026, plus three more from its outside

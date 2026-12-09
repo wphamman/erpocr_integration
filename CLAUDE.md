@@ -7,7 +7,7 @@ with no PI), and statement reconciliation (OCR Statement → match lines vs subm
 Ingest via manual upload, email forwarding, Google Drive folder polling, plus a driver-shell
 phone-upload contract for fleet slips (`upload_fleet_slip`, P4); opt-in auto-draft for
 high-confidence matches. ~$0.0001/doc. Installs via `bench get-app`; all config lives in
-the OCR Settings single DocType. Currently v1.14.5.
+the OCR Settings single DocType. Currently v1.14.6.
 
 ## Knowledge (always loaded)
 @docs/architecture.md
@@ -68,6 +68,7 @@ invariants. Reference it; do not duplicate its rules here.
 - **The email poll's queue is the Gmail label, not the unread flag (v1.14.1):** `poll_email_inbox` searches ALL in "OCR Invoices" (oldest first, `MAX_EMAILS_PER_POLL` = 20). Gmail marks mail forwarded to your own alias as read, so an UNSEEN search silently skipped it for weeks. Every path either moves the email out ("OCR Processed") or dedups per Message-ID + filename against `TERMINAL_SUCCESS_STATUSES`, which must list EVERY post-extraction status (Draft Created and No Action were missing, hidden by the old flag). Do not reintroduce a read/unread filter, and remember that anything left in the label is imported on the next run.
 
 - **File-origin fields are server-only (v1.14.5, security scan 2026-12-03):** `field_guard.refuse_client_changes` (in `validate` on OCR Import / Delivery Note / Fleet Slip / Statement) refuses a client save that changes `SERVER_OWNED_FIELDS`, and a client insert that sets any `FILE_POINTER_FIELDS` (`drive_file_id`, `drive_link`, `drive_folder_path`, `email_message_id`, `client_request_id`). "Client" = `flags.ignore_permissions` not set, so **server code that sets these must `insert(ignore_permissions=True)` / `save(ignore_permissions=True)` or `db_set`** — a new ingest path without it is refused on a real bench while the mocked tests pass. The file-pointer fields are `no_copy` so Desk Duplicate works. Drive download / archive-move refuse files outside the configured OCR folders (`_file_in_ocr_folders`, parent walk up to 6 levels). **OCR text goes through `field_guard.fit()` before a Data field** — Frappe checks length BEFORE sanitising, and sanitising `<`/`>` makes text longer (MariaDB 1406, found only on a real bench). Never store `str(e)` in a field Desk shows: fixed text or `html.escape`.
+- **A cross-drive archive move TRASHES the original, never deletes it (v1.14.6, security ruling 2026-12-09):** the OCR service account is Content Manager (fileOrganizer) on the Production Shared Drive that holds the fleet scan folder, and Willie ruled "No new access, fix the code": no Manager role, so `files.delete` (needs Manager on a shared drive) must never come back. `move_file_to_archive` copies, then `files().update(body={"trashed": True}, supportsAllDrives=True)`, and returns the COPY's id, which every processor stores as `drive_file_id`. If the trash fails it returns the ORIGINAL's id (the poll dedups on it) with the copy's link/folder and logs "Drive Original Not Trashed". Polls query `trashed=false`.
 
 ## Standing permissions
 Standing permissions (ADR-040): if Tier A/A+ covers it, act and report; Tier B, one digest line with a date; ask Willie only for

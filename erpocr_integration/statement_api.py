@@ -55,6 +55,8 @@ def statement_gemini_process(
 					invoice_date=extracted["header_fields"].get("statement_date"),
 				)
 				if drive_result.get("folder_path"):
+					# A cross-drive move returns the archive copy's ID (v1.14.6).
+					ocr_statement.drive_file_id = drive_result.get("file_id") or ocr_statement.drive_file_id
 					ocr_statement.drive_link = drive_result.get("shareable_link")
 					ocr_statement.drive_folder_path = drive_result.get("folder_path")
 					ocr_statement.save(ignore_permissions=True)
@@ -66,6 +68,10 @@ def statement_gemini_process(
 				)
 
 	except Exception as exc:
+		# Roll back the open transaction FIRST, as api.gemini_process does: the billing
+		# helper commits, and without this a half-written record would be committed
+		# with the Error status (v1.14.6, audit 2026-12-09 #2).
+		frappe.db.rollback()  # nosemgrep
 		try:
 			# Billing failures must not use up the Drive retry cap (written with the Error status).
 			give_back = drive_give_back_fields(exc, "OCR Statement", ocr_statement_name)
