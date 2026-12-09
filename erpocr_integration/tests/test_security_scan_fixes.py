@@ -14,7 +14,12 @@ import pytest
 import erpocr_integration.api
 import erpocr_integration.tasks.drive_integration as drive
 import erpocr_integration.tasks.gemini_extract
-from erpocr_integration.field_guard import SERVER_OWNED_FIELDS, fit, refuse_client_changes
+from erpocr_integration.field_guard import (
+	FILE_POINTER_FIELDS,
+	SERVER_OWNED_FIELDS,
+	fit,
+	refuse_client_changes,
+)
 
 # ---------------------------------------------------------------------------
 # fit
@@ -76,8 +81,20 @@ class TestRefuseClientChanges:
 		refuse_client_changes(doc)
 		mock_frappe.throw.assert_not_called()
 
-	def test_new_record_allowed(self, mock_frappe):
-		doc = _doc(None, {"drive_file_id": "b", "source_type": "Gemini Drive Scan"}, new=True)
+	def test_new_record_without_file_pointer_allowed(self, mock_frappe):
+		doc = _doc(None, {"source_type": "Gemini Manual Upload", "drive_retry_count": 0}, new=True)
+		refuse_client_changes(doc)
+		mock_frappe.throw.assert_not_called()
+
+	@pytest.mark.parametrize("field", FILE_POINTER_FIELDS)
+	def test_client_insert_with_file_pointer_refused(self, field, mock_frappe):
+		"""Outside review of v1.14.5: a REST POST could create an Error record pointing at any file."""
+		doc = _doc(None, {field: "chosen-by-client"}, new=True)
+		with pytest.raises(Exception):
+			refuse_client_changes(doc)
+
+	def test_server_insert_with_file_pointer_allowed(self, mock_frappe):
+		doc = _doc(None, {"drive_file_id": "scan-file"}, new=True, ignore_permissions=True)
 		refuse_client_changes(doc)
 		mock_frappe.throw.assert_not_called()
 
@@ -254,3 +271,62 @@ def test_extraction_failure_alert_has_no_exception_text(mock_frappe, sample_sett
 		if isinstance(c.kwargs.get("message"), dict) and c.kwargs["message"].get("status") == "Error"
 	]
 	assert error_messages == ["Extraction failed. See the Error Log for details."]
+
+
+# ---------------------------------------------------------------------------
+# Outside review of v1.14.5: item rows use fit(); auto-draft reason escaped
+# ---------------------------------------------------------------------------
+
+
+def test_invoice_item_rows_use_fit(mock_frappe, sample_settings):
+	from erpocr_integration.api import _populate_ocr_import
+
+	doc = MagicMock()
+	doc.items = []
+	rows = []
+	doc.append = lambda table, row: rows.append(row)
+	long_html = "<b>X</b>" * 40
+	_populate_ocr_import(
+		doc,
+		{
+			"header_fields": {"total_amount": 1},
+			"line_items": [{"description": long_html, "product_code": long_html}],
+		},
+		sample_settings,
+		{},
+	)
+	assert rows and all(
+		"<" not in rows[0][k] and len(rows[0][k]) <= 140 for k in ("item_name", "product_code")
+	)
+
+
+def test_dn_item_name_uses_fit(mock_frappe):
+	from erpocr_integration.dn_api import _populate_ocr_dn
+
+	doc = MagicMock()
+	rows = []
+	doc.append = lambda table, row: rows.append(row)
+	_populate_ocr_dn(
+		doc, {"header_fields": {}, "line_items": [{"description": "<i>Y</i>" * 40}]}, MagicMock()
+	)
+	assert rows and "<" not in rows[0]["item_name"] and len(rows[0]["item_name"]) <= 140
+
+
+def test_auto_draft_failure_reason_is_escaped(mock_frappe):
+	import erpocr_integration.tasks.auto_draft as ad
+
+	doc = MagicMock(purchase_invoice=None, purchase_receipt=None, journal_entry=None, status="Matched")
+	with (
+		patch.object(ad, "_is_high_confidence", return_value=(True, "")),
+		patch.object(ad, "_invoice_date_in_fiscal_year", return_value=(True, "")),
+		patch.object(ad, "_totals_reconcile", return_value=(True, "")),
+		patch.object(ad, "_duplicate_bill_reason", return_value=""),
+		patch.object(ad, "_auto_link_purchase_order", side_effect=Exception("<img src=x onerror=alert(1)>")),
+	):
+		try:
+			ad.attempt_auto_draft(doc, MagicMock(enable_auto_draft=1))
+		except Exception:
+			pass
+	reason = str(doc.auto_draft_skipped_reason)
+	assert reason.startswith("Auto-draft failed")
+	assert "<img" not in reason and "&lt;img" in reason
