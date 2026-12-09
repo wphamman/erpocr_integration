@@ -7,6 +7,7 @@ error to avoid breaking the existing pipeline.
 
 import base64
 import json
+import time
 
 import frappe
 import requests
@@ -41,6 +42,11 @@ _CLASSIFICATION_SCHEMA = {
 	},
 	"required": ["document_type", "confidence"],
 }
+
+
+# Short retry for the classifier (see _call_classification_api).
+_RETRY_STATUSES = (429, 500, 503)
+_RETRY_WAITS = (2, 5)
 
 
 def classify_document(
@@ -108,16 +114,32 @@ def _call_classification_api(
 
 	headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
 
-	response = requests.post(url, json=payload, headers=headers, timeout=30)
-	try:
-		response.raise_for_status()
-	except requests.exceptions.HTTPError:
-		if is_billing_failure(response.status_code, response.text):
-			record_billing_failure()
-			raise GeminiBillingError(
-				_("Google refused payment for the AI service (HTTP {0}).").format(response.status_code)
-			) from None
-		raise
+	# v1.14.6 (audit 2026-12-09 #5): retry a 429/5xx or a timeout briefly. Without
+	# it one transient error sent a supplier statement down the invoice pipeline.
+	# Waits stay short on purpose: this runs inside the Drive poll, file by file,
+	# so the extractor's long 429 backoff would stall the whole poll.
+	for attempt in range(len(_RETRY_WAITS) + 1):
+		last_try = attempt == len(_RETRY_WAITS)
+		try:
+			response = requests.post(url, json=payload, headers=headers, timeout=30)
+		except requests.exceptions.Timeout:
+			if last_try:
+				raise
+			time.sleep(_RETRY_WAITS[attempt])
+			continue
+		try:
+			response.raise_for_status()
+		except requests.exceptions.HTTPError:
+			if is_billing_failure(response.status_code, response.text):
+				record_billing_failure()
+				raise GeminiBillingError(
+					_("Google refused payment for the AI service (HTTP {0}).").format(response.status_code)
+				) from None
+			if response.status_code in _RETRY_STATUSES and not last_try:
+				time.sleep(_RETRY_WAITS[attempt])
+				continue
+			raise
+		break
 
 	on_gemini_success()
 	data = response.json()

@@ -179,8 +179,27 @@ class TestClassifier:
 		settings = SimpleNamespace(gemini_model="m")
 		settings.get_password = MagicMock(return_value="fake-key")
 		mock_frappe.get_single.return_value = settings
-		with patch.object(cd.requests, "post", return_value=_response(500, {})):
+		with (
+			patch.object(cd.requests, "post", return_value=_response(500, {})) as post,
+			patch.object(cd.time, "sleep"),
+		):
 			assert cd.classify_document(b"x", "f.pdf") == ("invoice", 0.0)
+		assert post.call_count == 3  # v1.14.6: two short retries before giving up
+
+	def test_classifier_402_is_never_retried(self, mock_frappe):
+		import erpocr_integration.tasks.classify_document as cd
+
+		settings = SimpleNamespace(gemini_model="m")
+		settings.get_password = MagicMock(return_value="fake-key")
+		mock_frappe.get_single.return_value = settings
+		with (
+			patch.object(cd.requests, "post", return_value=_response(402, {})) as post,
+			patch.object(cd.time, "sleep") as sleep,
+		):
+			with pytest.raises(GeminiBillingError):
+				cd.classify_document(b"x", "f.pdf")
+		assert post.call_count == 1
+		sleep.assert_not_called()
 
 
 # ------------------------------------------------------------ throttle + email
