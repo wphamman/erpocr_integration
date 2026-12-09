@@ -67,6 +67,10 @@ invariants. Reference it; do not duplicate its rules here.
 - **A company that is not VAT-registered books VAT inside the lines (v1.14.3, ADR-0026):** with `OCR Settings.company_not_vat_registered` on, no tax template is selected and no tax rows / VAT line are built; `_vat_inclusive_line_totals` scales exclusive lines to `total_amount` across ALL lines (remainder on the largest; since v1.14.4 it THROWS when the invoice shows VAT but the lines sum to <= 0, rather than building a zero document), used by the PI/PR builders via `_line_rate` and by the JE debits. Do NOT "fix" a non-registered site with a tax template whose account is an expense head — the ruling is that VAT is not a separate row at all. Off by default; VAT-registered sites are untouched.
 - **The email poll's queue is the Gmail label, not the unread flag (v1.14.1):** `poll_email_inbox` searches ALL in "OCR Invoices" (oldest first, `MAX_EMAILS_PER_POLL` = 20). Gmail marks mail forwarded to your own alias as read, so an UNSEEN search silently skipped it for weeks. Every path either moves the email out ("OCR Processed") or dedups per Message-ID + filename against `TERMINAL_SUCCESS_STATUSES`, which must list EVERY post-extraction status (Draft Created and No Action were missing, hidden by the old flag). Do not reintroduce a read/unread filter, and remember that anything left in the label is imported on the next run.
 
+## Standing permissions
+Standing permissions (ADR-040): if Tier A/A+ covers it, act and report; Tier B, one digest line with a date; ask Willie only for
+Tier C. Asking for a go the list covers is a defect (Willie, 3 Dec 2026).
+
 ## Data & credential hygiene (standing rules, 2026-06-10)
 - **Never touch live** includes read-only API calls. If verification genuinely needs prod data and Willie authorizes it in-session: read-only scoped credentials only, and record the authorized deviation explicitly in the handback.
 - **No real personal data** (names, IDs, pay/cost figures, contact details) in any committed artefact — screenshots, fixtures, test data, docs. Synthesize or redact before committing. POPIA applies.
