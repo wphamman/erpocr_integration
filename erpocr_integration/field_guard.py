@@ -31,10 +31,16 @@ SERVER_OWNED_FIELDS = (
 
 
 def fit(value, length: int = DATA_FIELD_LENGTH) -> str:
-	"""Return value as a string cut to length (None becomes "")."""
+	"""Return value as a string with no angle brackets, cut to length (None becomes "").
+
+	Angle brackets go first. Frappe checks a field's length BEFORE it sanitises HTML,
+	and sanitising a value that holds "<" or ">" can make it longer than the column
+	(MariaDB 1406, found on a real bench). Printed invoice text has no use for them,
+	and without them the sanitiser leaves the value alone.
+	"""
 	if value is None:
 		return ""
-	return str(value)[:length]
+	return str(value).replace("<", "").replace(">", "")[:length]
 
 
 def refuse_client_changes(doc) -> None:

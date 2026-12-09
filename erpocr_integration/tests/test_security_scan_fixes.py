@@ -34,6 +34,15 @@ class TestFit:
 	def test_non_string_converted(self):
 		assert fit(12345) == "12345"
 
+	def test_angle_brackets_removed_before_cut(self):
+		"""Frappe sanitises AFTER its length check; a tag cut mid-way grew past 140 on a real bench."""
+		value = fit("<b>X</b>" * 60)
+		assert "<" not in value and ">" not in value
+		assert len(value) <= 140
+
+	def test_ampersand_kept(self):
+		assert fit("Smith & Sons (Pty) Ltd") == "Smith & Sons (Pty) Ltd"
+
 
 # ---------------------------------------------------------------------------
 # refuse_client_changes
