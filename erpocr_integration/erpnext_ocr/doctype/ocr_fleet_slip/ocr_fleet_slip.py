@@ -6,8 +6,13 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt
 
+from erpocr_integration.field_guard import refuse_client_changes
+
 
 class OCRFleetSlip(Document):
+	def validate(self):
+		refuse_client_changes(self)
+
 	def before_save(self):
 		self._update_status()
 

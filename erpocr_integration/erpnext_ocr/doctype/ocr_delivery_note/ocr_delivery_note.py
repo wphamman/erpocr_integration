@@ -11,6 +11,7 @@ from erpocr_integration.erpnext_ocr.doctype.ocr_import.ocr_import import (
 	_inherit_ref_fields,
 	_resolve_ocr_description,
 )
+from erpocr_integration.field_guard import refuse_client_changes
 
 
 def _resolve_rate(item_code, purchase_order_item=None):
@@ -27,6 +28,9 @@ def _resolve_rate(item_code, purchase_order_item=None):
 
 
 class OCRDeliveryNote(Document):
+	def validate(self):
+		refuse_client_changes(self)
+
 	def before_save(self):
 		self._update_status()
 

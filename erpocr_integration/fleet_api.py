@@ -19,6 +19,7 @@ import json
 import frappe
 from frappe import _
 
+from erpocr_integration.field_guard import fit
 from erpocr_integration.tasks.billing_alert import drive_give_back_fields
 
 # ── source_type vocabulary (the cross-app source discriminator) ──────────────
@@ -118,7 +119,9 @@ def fleet_gemini_process(
 			ocr_fleet_name,
 			{
 				"status": "Error",
-				"error_log": str(e)[:2000],
+				# Never str(e): it can carry OCR text, and Desk renders this field as HTML
+				# (security scan 2026-12-03, F1). The detail is in the Error Log.
+				"error_log": _fixed_error_text(e),
 				**give_back,
 			},
 		)
@@ -129,6 +132,11 @@ def fleet_gemini_process(
 		)
 
 
+def _fixed_error_text(exc: Exception) -> str:
+	"""A fixed error message naming only the exception class (no exception text)."""
+	return f"Extraction failed ({type(exc).__name__}). See the Error Log for details."
+
+
 def _populate_ocr_fleet(ocr_fleet, extracted_data: dict, settings):
 	"""Populate OCR Fleet Slip fields from Gemini extraction result."""
 	header = extracted_data.get("header_fields", {})
@@ -137,13 +145,13 @@ def _populate_ocr_fleet(ocr_fleet, extracted_data: dict, settings):
 
 	# Header fields
 	ocr_fleet.slip_type = header.get("slip_type", "")
-	ocr_fleet.merchant_name_ocr = header.get("merchant_name", "")
+	ocr_fleet.merchant_name_ocr = fit(header.get("merchant_name", ""))
 	ocr_fleet.transaction_date = header.get("transaction_date", "")
 	ocr_fleet.total_amount = header.get("total_amount", 0)
 	ocr_fleet.vat_amount = header.get("vat_amount", 0)
-	ocr_fleet.currency = header.get("currency", "")
+	ocr_fleet.currency = fit(header.get("currency", ""))
 	ocr_fleet.description = header.get("description", "")
-	ocr_fleet.vehicle_registration = header.get("vehicle_registration", "")
+	ocr_fleet.vehicle_registration = fit(header.get("vehicle_registration", ""))
 
 	# Confidence: convert 0.0-1.0 to 0-100 percent
 	try:
@@ -155,12 +163,12 @@ def _populate_ocr_fleet(ocr_fleet, extracted_data: dict, settings):
 	# Fuel details
 	ocr_fleet.litres = fuel.get("litres", 0)
 	ocr_fleet.price_per_litre = fuel.get("price_per_litre", 0)
-	ocr_fleet.fuel_type = fuel.get("fuel_type", "")
+	ocr_fleet.fuel_type = fit(fuel.get("fuel_type", ""))
 	ocr_fleet.odometer_reading = fuel.get("odometer_reading", 0)
 
 	# Toll details
-	ocr_fleet.toll_plaza_name = toll.get("toll_plaza_name", "")
-	ocr_fleet.route = toll.get("route", "")
+	ocr_fleet.toll_plaza_name = fit(toll.get("toll_plaza_name", ""))
+	ocr_fleet.route = fit(toll.get("route", ""))
 
 	# Unauthorized flag
 	ocr_fleet.unauthorized_flag = 1 if ocr_fleet.slip_type == "Other" else 0

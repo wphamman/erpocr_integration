@@ -4,6 +4,7 @@
 import frappe
 from frappe import _
 
+from erpocr_integration.field_guard import fit
 from erpocr_integration.tasks.billing_alert import drive_give_back_fields
 
 # Supported file types for upload (extension → MIME type for Gemini API)
@@ -461,7 +462,9 @@ def gemini_process(
 				message={
 					"ocr_import": ocr_import_name,
 					"status": "Error",
-					"message": f"Extraction failed: {e!s}",
+					# Fixed text: the exception can carry OCR text and the form shows this
+					# as HTML (security scan 2026-12-03, F2). The detail is in the Error Log.
+					"message": "Extraction failed. See the Error Log for details.",
 				},
 				user=uploaded_by,
 			)
@@ -529,9 +532,9 @@ def _populate_ocr_import(ocr_import, extracted_data: dict, settings, drive_resul
 	line_items = extracted_data.get("line_items", [])
 
 	ocr_import.extraction_time = extracted_data.get("extraction_time", 0.0)
-	ocr_import.supplier_name_ocr = header_fields.get("supplier_name", "")
-	ocr_import.supplier_tax_id = header_fields.get("supplier_tax_id", "")
-	ocr_import.invoice_number = header_fields.get("invoice_number", "")
+	ocr_import.supplier_name_ocr = fit(header_fields.get("supplier_name", ""))
+	ocr_import.supplier_tax_id = fit(header_fields.get("supplier_tax_id", ""))
+	ocr_import.invoice_number = fit(header_fields.get("invoice_number", ""))
 	ocr_import.invoice_date = header_fields.get("invoice_date")
 	ocr_import.due_date = header_fields.get("due_date")
 	ocr_import.subtotal = header_fields.get("subtotal", 0.0)

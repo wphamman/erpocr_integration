@@ -353,7 +353,7 @@ frappe.ui.form.on('OCR Import', {
 				if (data.ocr_import === frm.doc.name) {
 					// Show alert
 					frappe.show_alert({
-						message: __(data.message || data.status),
+						message: frappe.utils.escape_html(__(data.message || data.status)),
 						indicator: data.status === 'Error' ? 'red' : 'blue'
 					});
 

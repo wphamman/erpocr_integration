@@ -21,6 +21,8 @@ stays NULL (mark_recorded creates nothing); ``Completed`` continues to feed
 fleet_management's monthly_summary.py (it reads Matched AND Completed).
 """
 
+import html
+
 import frappe
 from frappe.utils import flt
 
@@ -145,7 +147,8 @@ def attempt_auto_record(ocr_fleet, settings) -> bool:
 		# before throwing, and the outer save's response serializes this doc.
 		ocr_fleet.status = prior_status
 		ocr_fleet.auto_recorded = 0
-		ocr_fleet.auto_record_skipped_reason = f"Auto-record failed: {e}"
+		# Written with db.set_value (no sanitising) and shown on the form: escape it.
+		ocr_fleet.auto_record_skipped_reason = html.escape(f"Auto-record failed: {e}")
 		frappe.db.set_value(
 			"OCR Fleet Slip",
 			ocr_fleet.name,
