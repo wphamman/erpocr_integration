@@ -84,6 +84,10 @@ def dn_gemini_process(
 				)
 
 	except Exception as exc:
+		# Roll back the open transaction FIRST, as api.gemini_process does: the billing
+		# helper commits, and without this a half-written record would be committed
+		# with the Error status (v1.14.6, audit 2026-12-09 #2).
+		frappe.db.rollback()  # nosemgrep
 		try:
 			# Billing failures must not use up the Drive retry cap (written with the Error status).
 			give_back = drive_give_back_fields(exc, "OCR Delivery Note", ocr_dn_name)
