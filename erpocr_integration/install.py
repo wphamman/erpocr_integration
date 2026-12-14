@@ -24,7 +24,7 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 # and on Frappe Press every app's deploy migrates the whole site — so an
 # operator disabling one of these roles, or flipping desk_access, was silently
 # reverted by an unrelated sibling app's deploy (2026-09-10 portfolio audit:
-# our 3 OCR roles' `creation` reset to a payroll app's migrate timestamp).
+# our OCR roles' `creation` reset to a payroll app's migrate timestamp).
 # Values match the retired fixture exactly.
 _SEED_ROLES: tuple[dict, ...] = (
 	{
@@ -42,6 +42,15 @@ _SEED_ROLES: tuple[dict, ...] = (
 	},
 	{
 		"role_name": "OCR Fleet Driver",
+		"is_custom": 0,
+		"desk_access": 0,
+		"disabled": 0,
+	},
+	# v1.14.7: read-only API role for unattended checks (the portfolio's read-only
+	# service logins). Read on the four OCR staging doctypes at level 0 only:
+	# no write, no Desk, never OCR Settings or the alias/mapping tables.
+	{
+		"role_name": "OCR Auditor",
 		"is_custom": 0,
 		"desk_access": 0,
 		"disabled": 0,

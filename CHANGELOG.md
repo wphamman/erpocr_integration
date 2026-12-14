@@ -2,6 +2,15 @@
 
 All notable changes to the ERPNext OCR Integration app are documented here. Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **A read-only "OCR Auditor" role.** It can read OCR Import, OCR Delivery Note, OCR Fleet Slip and OCR Statement (and
+  their line tables), and nothing else: no editing, no export, no Desk access, no hidden fields, and no access to OCR
+  Settings or the learning tables. It is meant for read-only API logins that check the app's records, and it means a
+  site no longer has to add permission rows by hand for such a login. Created on migrate if missing; no one holds it
+  until an administrator assigns it.
+
 ## [1.14.6] — 2026-12-09
 
 Bug-fix release, from a code audit of 9 December and a security ruling on the fleet archive move. Carries all of 1.14.5.

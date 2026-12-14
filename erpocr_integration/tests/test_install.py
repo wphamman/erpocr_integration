@@ -128,6 +128,7 @@ class TestSeedRoles:
 			"OCR Manager",
 			"OCR Fleet Slip Reader",
 			"OCR Fleet Driver",
+			"OCR Auditor",
 		}
 
 	def test_inserts_each_missing_role(self, mock_frappe):
@@ -143,9 +144,9 @@ class TestSeedRoles:
 
 		_seed_roles()
 
-		assert mock_frappe.get_doc.call_count == 3
+		assert mock_frappe.get_doc.call_count == 4
 		role_names = {d["role_name"] for d, _ in created}
-		assert role_names == {"OCR Manager", "OCR Fleet Slip Reader", "OCR Fleet Driver"}
+		assert role_names == {"OCR Manager", "OCR Fleet Slip Reader", "OCR Fleet Driver", "OCR Auditor"}
 		for d, doc_mock in created:
 			assert d["doctype"] == "Role"
 			doc_mock.insert.assert_called_once_with(ignore_permissions=True)
