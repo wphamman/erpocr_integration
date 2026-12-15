@@ -10,8 +10,15 @@ doctype, above all OCR Settings (keys) and the alias/mapping tables.
 import glob
 import json
 import os
+from unittest.mock import MagicMock, patch
 
-from erpocr_integration.install import _SEED_ROLES
+from erpocr_integration.install import (
+	_NO_DESK_ROLES,
+	_SEED_ROLES,
+	after_migrate,
+	remove_auto_desk_access,
+)
+from erpocr_integration.patches.v1_14_7 import ocr_auditor_no_desk_access as patch_mod
 
 APP_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 ROLE_NAME = "OCR Auditor"
@@ -69,3 +76,65 @@ def test_reads_the_four_staging_doctypes_only():
 			assert row.get(right, 0) == 0, f"{ROLE_NAME} must not have {right} on {name}"
 		found.add(name)
 	assert found == READ_DOCTYPES
+
+
+# --- Desk access (bench smoke, v1.14.7) --------------------------------------
+# The doctype sync creates a role named in a DocPerm row with desk_access = 1 before
+# after_install / after_migrate run, so the create-only seed alone never lands
+# desk_access = 0. remove_auto_desk_access turns it off once: from after_install and
+# from the v1.14.7 patch, never from after_migrate.
+
+
+class TestRemoveAutoDeskAccess:
+	def _role(self, desk_access):
+		role = MagicMock()
+		role.desk_access = desk_access
+		return role
+
+	def test_turns_desk_access_off_and_saves(self, mock_frappe):
+		role = self._role(1)
+		mock_frappe.db.exists.return_value = True
+		mock_frappe.get_doc.return_value = role
+		remove_auto_desk_access()
+		mock_frappe.get_doc.assert_called_once_with("Role", ROLE_NAME)
+		assert role.desk_access == 0
+		role.save.assert_called_once_with(ignore_permissions=True)
+		mock_frappe.db.set_value.assert_not_called()
+
+	def test_leaves_a_role_without_desk_alone(self, mock_frappe):
+		role = self._role(0)
+		mock_frappe.db.exists.return_value = True
+		mock_frappe.get_doc.return_value = role
+		remove_auto_desk_access()
+		role.save.assert_not_called()
+
+	def test_missing_role_is_a_no_op(self, mock_frappe):
+		mock_frappe.db.exists.return_value = False
+		remove_auto_desk_access()
+		mock_frappe.get_doc.assert_not_called()
+
+	def test_only_the_auditor_role(self):
+		assert _NO_DESK_ROLES == (ROLE_NAME,)
+
+	def test_patch_runs_it(self):
+		with patch(
+			"erpocr_integration.patches.v1_14_7.ocr_auditor_no_desk_access.remove_auto_desk_access"
+		) as fn:
+			patch_mod.execute()
+		fn.assert_called_once_with()
+
+	def test_patch_is_listed_after_model_sync(self):
+		with open(os.path.join(APP_ROOT, "patches.txt")) as f:
+			text = f.read()
+		post = text.split("[post_model_sync]", 1)[1]
+		assert "erpocr_integration.patches.v1_14_7.ocr_auditor_no_desk_access" in post
+
+	def test_after_migrate_does_not_run_it(self, mock_frappe):
+		# After the one run, desk_access is the operator's to change.
+		with (
+			patch("erpocr_integration.install.remove_auto_desk_access") as fn,
+			patch("erpocr_integration.install.create_custom_fields"),
+			patch("erpocr_integration.install.heal_v16_sidebar"),
+		):
+			after_migrate()
+		fn.assert_not_called()

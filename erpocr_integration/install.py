@@ -76,9 +76,39 @@ def _seed_roles() -> None:
 		frappe.get_doc({"doctype": "Role", **role}).insert(ignore_permissions=True)
 
 
+# Seed roles that must not have Desk access but that Frappe creates WITH it. A doctype
+# JSON that names a role which does not exist yet makes the doctype sync create that role
+# with desk_access = 1 (frappe/core/doctype/doctype/doctype.py, the missing-roles loop).
+# The sync runs before after_install / after_migrate, so `_seed_roles` finds the role and,
+# being create-only, never sets desk_access = 0 (found on the bench smoke, v1.14.7).
+# With Desk access the role makes its holder a System User, and a System User can list
+# every File attached to any doctype it can read.
+_NO_DESK_ROLES: tuple[str, ...] = ("OCR Auditor",)
+
+
+def remove_auto_desk_access() -> None:
+	"""Turn Desk access off on the roles in _NO_DESK_ROLES. Run ONCE per site.
+
+	Called from after_install (fresh install) and from the v1.14.7 patch (upgrade):
+	both run right after the doctype sync created the role, before any operator could
+	edit it. Never call it from after_migrate: after this one run, desk_access is the
+	operator's to change, like every other seeded role field. Saves the Role document
+	(not db.set_value) so Role.on_update recalculates the user type of anyone holding it.
+	"""
+	for role_name in _NO_DESK_ROLES:
+		if not frappe.db.exists("Role", role_name):
+			continue
+		role = frappe.get_doc("Role", role_name)
+		if not role.desk_access:
+			continue
+		role.desk_access = 0
+		role.save(ignore_permissions=True)
+
+
 def after_install() -> None:
 	"""Hook target: `after_install` in hooks.py."""
 	_seed_roles()
+	remove_auto_desk_access()
 	setup_custom_fields()
 	setup_optional_custom_fields()
 

@@ -183,6 +183,10 @@ class TestSeedRoles:
 		with (
 			patch("erpocr_integration.install._seed_roles", side_effect=lambda: calls.append("seed_roles")),
 			patch(
+				"erpocr_integration.install.remove_auto_desk_access",
+				side_effect=lambda: calls.append("remove_auto_desk_access"),
+			),
+			patch(
 				"erpocr_integration.install.setup_custom_fields",
 				side_effect=lambda: calls.append("setup_custom_fields"),
 			),
@@ -192,7 +196,12 @@ class TestSeedRoles:
 			),
 		):
 			after_install()
-		assert calls == ["seed_roles", "setup_custom_fields", "setup_optional_custom_fields"]
+		assert calls == [
+			"seed_roles",
+			"remove_auto_desk_access",
+			"setup_custom_fields",
+			"setup_optional_custom_fields",
+		]
 
 	def test_after_migrate_seeds_roles_before_custom_fields(self, mock_frappe):
 		mock_frappe.db.exists.return_value = True
