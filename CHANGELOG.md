@@ -22,6 +22,9 @@ One addition, invisible to staff: a read-only role for monitoring logins. Carrie
   which also returns the record's change history and attachments. So it can see the raw Gemini response in that history
   and download the record's own scan. Both are the same document it already reads. Removing hidden fields from the
   change history is open question Q27.
+- Like every reader in Frappe, it can also add a comment or an assignment to a record it can read, and Frappe lets the
+  caller set the author's name on both. It cannot change the record itself. Limiting this for read-only logins is open
+  question Q28.
 
 ## [1.14.6] — 2026-12-09
 
