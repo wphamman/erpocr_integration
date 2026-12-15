@@ -128,6 +128,7 @@ class TestSeedRoles:
 			"OCR Manager",
 			"OCR Fleet Slip Reader",
 			"OCR Fleet Driver",
+			"OCR Auditor",
 		}
 
 	def test_inserts_each_missing_role(self, mock_frappe):
@@ -143,9 +144,9 @@ class TestSeedRoles:
 
 		_seed_roles()
 
-		assert mock_frappe.get_doc.call_count == 3
+		assert mock_frappe.get_doc.call_count == 4
 		role_names = {d["role_name"] for d, _ in created}
-		assert role_names == {"OCR Manager", "OCR Fleet Slip Reader", "OCR Fleet Driver"}
+		assert role_names == {"OCR Manager", "OCR Fleet Slip Reader", "OCR Fleet Driver", "OCR Auditor"}
 		for d, doc_mock in created:
 			assert d["doctype"] == "Role"
 			doc_mock.insert.assert_called_once_with(ignore_permissions=True)
@@ -182,6 +183,10 @@ class TestSeedRoles:
 		with (
 			patch("erpocr_integration.install._seed_roles", side_effect=lambda: calls.append("seed_roles")),
 			patch(
+				"erpocr_integration.install.remove_auto_desk_access",
+				side_effect=lambda: calls.append("remove_auto_desk_access"),
+			),
+			patch(
 				"erpocr_integration.install.setup_custom_fields",
 				side_effect=lambda: calls.append("setup_custom_fields"),
 			),
@@ -191,7 +196,12 @@ class TestSeedRoles:
 			),
 		):
 			after_install()
-		assert calls == ["seed_roles", "setup_custom_fields", "setup_optional_custom_fields"]
+		assert calls == [
+			"seed_roles",
+			"remove_auto_desk_access",
+			"setup_custom_fields",
+			"setup_optional_custom_fields",
+		]
 
 	def test_after_migrate_seeds_roles_before_custom_fields(self, mock_frappe):
 		mock_frappe.db.exists.return_value = True

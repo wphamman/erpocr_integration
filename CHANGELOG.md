@@ -2,6 +2,30 @@
 
 All notable changes to the ERPNext OCR Integration app are documented here. Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.14.7] — 2026-12-15
+
+One addition, invisible to staff: a read-only role for monitoring logins. Carries all of 1.14.6.
+
+### Added
+- **A read-only "OCR Auditor" role.** It can read OCR Import, OCR Delivery Note, OCR Fleet Slip and OCR Statement (and
+  their line tables), and nothing else: no editing, no export, no Desk access, and no access to OCR Settings or the
+  learning tables. Hidden fields (the Jev trial fields, and the raw Gemini response on invoices, delivery notes and fleet
+  slips) are left out of the record. It is meant for read-only API logins that check the app's records, so a site no
+  longer has to add permission rows by hand for such a login. Created on migrate; no one holds it until an
+  administrator assigns it.
+- **Desk access is turned off once.** Frappe creates a role named in a doctype's permissions with Desk access, before
+  the app's own setup runs. A migrate patch (and a fresh install) turns Desk access off on "OCR Auditor" once, so a
+  holder stays a website user. After that, an administrator may change it.
+
+### Known limit
+- Like every role that can read these records, "OCR Auditor" can open a record through Frappe's standard form loader,
+  which also returns the record's change history and attachments. So it can see the raw Gemini response in that history
+  and download the record's own scan. Both are the same document it already reads. Removing hidden fields from the
+  change history is open question Q27.
+- Like every reader in Frappe, it can also add a comment or an assignment to a record it can read, and Frappe lets the
+  caller set the author's name on both. It cannot change the record itself. Limiting this for read-only logins is open
+  question Q28.
+
 ## [1.14.6] — 2026-12-09
 
 Bug-fix release, from a code audit of 9 December and a security ruling on the fleet archive move. Carries all of 1.14.5.

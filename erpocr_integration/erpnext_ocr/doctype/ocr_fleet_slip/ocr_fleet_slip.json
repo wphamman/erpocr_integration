@@ -489,6 +489,10 @@
 			"email": 0,
 			"share": 0,
 			"permlevel": 0
+		},
+		{
+			"read": 1,
+			"role": "OCR Auditor"
 		}
 	],
 	"show_title_field_in_link": 1,
