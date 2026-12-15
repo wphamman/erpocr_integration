@@ -36,6 +36,7 @@ OTHER_RIGHTS = (
 	"print",
 	"email",
 	"share",
+	"select",
 	"set_user_permissions",
 )
 
@@ -86,9 +87,10 @@ def test_reads_the_four_staging_doctypes_only():
 
 
 class TestRemoveAutoDeskAccess:
-	def _role(self, desk_access):
+	def _role(self, desk_access, disabled=0):
 		role = MagicMock()
 		role.desk_access = desk_access
+		role.disabled = disabled
 		return role
 
 	def test_turns_desk_access_off_and_saves(self, mock_frappe):
@@ -106,6 +108,15 @@ class TestRemoveAutoDeskAccess:
 		mock_frappe.db.exists.return_value = True
 		mock_frappe.get_doc.return_value = role
 		remove_auto_desk_access()
+		role.save.assert_not_called()
+
+	def test_leaves_a_disabled_role_alone(self, mock_frappe):
+		# Saving a disabled Role deletes its Has Role rows (Role.validate -> disable_role).
+		role = self._role(1, disabled=1)
+		mock_frappe.db.exists.return_value = True
+		mock_frappe.get_doc.return_value = role
+		remove_auto_desk_access()
+		assert role.desk_access == 1
 		role.save.assert_not_called()
 
 	def test_missing_role_is_a_no_op(self, mock_frappe):

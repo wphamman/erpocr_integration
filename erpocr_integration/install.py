@@ -99,7 +99,9 @@ def remove_auto_desk_access() -> None:
 		if not frappe.db.exists("Role", role_name):
 			continue
 		role = frappe.get_doc("Role", role_name)
-		if not role.desk_access:
+		# A disabled role is left alone: Role.validate on a disabled role deletes every
+		# Has Role row for it (outside review, Grok 4.7, round 1).
+		if not role.desk_access or role.disabled:
 			continue
 		role.desk_access = 0
 		role.save(ignore_permissions=True)
