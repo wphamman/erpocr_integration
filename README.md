@@ -244,6 +244,8 @@ erpocr_integration/
 - [Fleet Slip Guide](OCR_Fleet_Slip_Guide.md) — For drivers scanning fuel and toll slips
 - [Accountant Guide](OCR_User_Guide.md) — For accounting team: setup, review, and document creation
 
+Release decisions are kept privately; the [CHANGELOG](CHANGELOG.md) and code comments carry the technical reasons.
+
 ## Contributing
 
 1. Fork the repo
@@ -255,4 +257,4 @@ erpocr_integration/
 
 ## License
 
-[GNU General Public License v3.0](license.txt)
+[GNU General Public License v3.0](LICENSE)

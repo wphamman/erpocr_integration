@@ -17,33 +17,31 @@ invoice number unless a named approver approved it; it is a no-op while
 is re-anchored from `wesbank_cost_code` (a field fleet_management removed) to `driver_name`; no field
 added or removed there.
 
-**Current through v1.14.7** (2026-12-15: a new role "OCR Auditor", read at level 0 on OCR Import / Delivery Note / Fleet Slip / Statement only, no Desk, for read-only monitoring logins; no new method or field; assigned by an administrator, never by the app). v1.14.6 (2026-12-09, no surface change: audit fixes; a cross-drive archive move trashes the original; the /accounts sign-in title is now "OCR Accounts"). v1.14.5 (2026-12-09, no change for sibling apps: a Desk or REST save of OCR Import / Delivery Note / Fleet Slip / Statement may no longer change the file-origin fields, nor a client insert set the file pointers; `upload_fleet_slip` is unaffected and fleet_management only reads). v1.14.4 (2026-11-30, no surface change: 1.14.3's not-VAT-registered switch now refuses a VAT invoice whose lines carry no amount). v1.14.3 (2026-11-30, no surface change: an OCR Settings switch for companies that are not VAT-registered, ADR-0026; item-supplier learning skip logs as info). v1.14.2 (2026-11-06, no surface change: Gemini model default moves to `gemini-3.5-flash-lite` (ADR-0025) and a migrate patch moves sites off retired models; Jev trial default `jev-1.14.0`). v1.14.1 (2026-10-27, no surface change: email poll reads every message in the label; auto-draft skips a number held under the 2023 Unique setting). v1.14.0 (tagged 2026-10-26; LIVE on Star Pops + Cactus 2026-10-27 01:01, Empire Vending and erp-test still 1.13.1; see the delta at the top). v1.13.1 = `1deeb10` → `6a33044`, no surface change: a v16 query fix + an upload-screen fix; LIVE on Star Pops + Cactus since 2026-10-09 ~21:32 and on Empire Vending since 2026-10-09 14:27. v1.13.0 = `933895f` → `34b71e3`; duplicate check OFF on all three; its delta is at
-the top of this file). Product baseline = tag `v1.12.0`, LIVE on both sites since the 2026-09-21 train, architect
-probe-verified 2026-09-22; it carries v1.11.0, which never deployed on its own list. Historical context from the
-v1.10.0 baseline (`39b9562`) follows.
+**Current through v1.14.7** (2026-12-15: a new role "OCR Auditor", read at level 0 on OCR Import / Delivery Note / Fleet Slip / Statement only, no Desk, for read-only monitoring logins; no new method or field; assigned by an administrator, never by the app). v1.14.6 (2026-12-09, no surface change: audit fixes; a cross-drive archive move trashes the original; the /accounts sign-in title is now "OCR Accounts"). v1.14.5 (2026-12-09, no change for sibling apps: a Desk or REST save of OCR Import / Delivery Note / Fleet Slip / Statement may no longer change the file-origin fields, nor a client insert set the file pointers; `upload_fleet_slip` is unaffected and fleet_management only reads). v1.14.4 (2026-11-30, no surface change: 1.14.3's not-VAT-registered switch now refuses a VAT invoice whose lines carry no amount). v1.14.3 (2026-11-30, no surface change: an OCR Settings switch for companies that are not VAT-registered, ADR-0026; item-supplier learning skip logs as info). v1.14.2 (2026-11-06, no surface change: Gemini model default moves to `gemini-3.5-flash-lite` (ADR-0025) and a migrate patch moves sites off retired models; Jev trial default `jev-1.14.0`). v1.14.1 (2026-10-27, no surface change: email poll reads every message in the label; auto-draft skips a number held under the 2023 Unique setting). v1.14.0 (2026-10-26; see the delta at the top). v1.13.1 (2026-10-09, no surface change: a v16 query fix + an upload-screen fix). v1.13.0 (2026-10-06): its delta is at
+the top of this file. Historical context from the v1.10.0 baseline (`39b9562`) follows.
 
 **v1.12.0 delta (Q17 — Jev shadow trial): no new or changed WHITELISTED method (still 33); ONE new outbound
 HTTP dependency, no inbound surface change.** `tasks/jev_shadow.py` (enqueued from `api.gemini_process`, never
 called directly) makes an outbound `POST https://api.typesafe.ai/v1/systemone` when
 `OCR Settings.enable_jev_shadow` is on — a NEW third-party processor this app sends data to (supplier name as
-printed, VAT number if present, candidate supplier names/aliases), gated off by default and by Willie's
-2026-09-19 POPIA/vendor clearance recorded in Q17. No new field is READABLE by any existing consumer at
+printed, VAT number if present, candidate supplier names/aliases), gated off by default, and used only after the
+owner's data-protection and vendor clearance (Q17). No new field is READABLE by any existing consumer at
 permlevel 0 — the new `jev_*` fields on OCR Import are permlevel-1, System Manager read only (OCR Manager,
 the role any cross-app integration would realistically read through, has no permlevel-1 grant). Nothing is
 ever written to `supplier`/`supplier_match_status`/`status`/`items`/any auto-draft field, so this delta is
-invisible to `fleet_management` and the `starpops_accounts` dashboard.
+invisible to `fleet_management` and the `/accounts` dashboard.
 
 **v1.10.0 provider delta:** the existing
 `upload_fleet_slip` write now has the explicit cookie-CSRF invariant below; no method, signature,
 payload, response, permission, or token-auth change): §2c/§2a/§5/§6 reflect the D0
 driver-perm widening (`upload_fleet_slip` accepts the plain `Driver` role, endpoint-scoped) and
 the owner-scoped idempotent replay (ADR-0006/ADR-0007). §3a records the v1.7.0
-`starpops_accounts` SPA fold-in — a read-only `/accounts` dashboard consuming OCR doctypes via
+accounts-dashboard SPA fold-in — a read-only `/accounts` dashboard consuming OCR doctypes via
 generic `frappe.client` only, **no new whitelisted surface** (ADR-0010/ADR-0011). **v1.8.0
 delta: ONE new §2a method, `fleet_api.bulk_mark_recorded`** (32 → 33) — an own-Desk list-action
 helper, not a cross-app contract; no §3/§4 field changes, but note the **§3 semantics change**:
 `OCR Fleet Slip.expense_account` is **blank on new Fleet Card slips** since v1.8.0 (Q6 — flag
-emitted to the fleet architect). See [docs/architecture/DECISIONS.md](docs/architecture/DECISIONS.md).
+emitted to the fleet architect).
 
 **v1.10.1 delta: NONE.** The PO/PR UOM-inheritance fix (ADR-0020) changed only how PI/PR lines are
 built internally — no method, signature, payload, response, permission, or field change.
@@ -85,7 +83,7 @@ shape change, no new field, no permission-posture change. Still 33 methods.
 closed for cookie-authenticated requests unless an initialized session CSRF token matches the
 standard Frappe header. No method, signature, payload, response, permission, or token-auth change.
 
-**v1.7.0 fold-in (ADR-0010) — no new whitelisted surface.** The `starpops_accounts` read-only
+**v1.7.0 fold-in (ADR-0010) — no new whitelisted surface.** The read-only accounts
 React dashboard now ships *inside* this app at `/accounts` (§3a). It adds a website route, an
 `/apps` tile whose visibility is gated by a `has_permission` callback
 (`erpocr_integration.dashboard.permission.has_app_permission` — **NOT** a `@frappe.whitelist`
@@ -101,10 +99,10 @@ with `fleet_management` via ERPNext Custom Fields (§4). There is **no `required
 
 ## 1. Dependency posture
 - **No hard dependency** on any sibling app (verified: no `required_apps`, no
-  `import fleet_management`/`starpops*` in code).
+  `import` of a sibling app in code).
 - **Consumers read-only, via REST** — `fleet_management` (`monthly_summary.py` reads OCR Fleet
-  Slips) and the Fleet Dashboard (see [FLEET_DASHBOARD_DATA_SPEC.md](FLEET_DASHBOARD_DATA_SPEC.md)).
-  (`starpops_accounts` was folded *into* this app at v1.7.0 — it is now an in-app read consumer,
+  Slips) and the Fleet Dashboard.
+  (The accounts dashboard was folded *into* this app at v1.7.0 — it is now an in-app read consumer,
   §3a, not a separate app.) This app imports/references none of them.
 - Arrow direction is clean: consumers → erpocr_integration. Never the reverse.
 
@@ -210,11 +208,11 @@ Returns (same shape fresh + idempotent replay):
   to **≤1.5MB** (long edge ~1280–1600px, JPEG q~0.7) before upload; an **offline IndexedDB
   queue** keyed on `client_request_id` (compressed blob + key + `captured_at`) that drains with
   backoff when signal returns — the idempotency key is what makes that drain safe. PODs (P6) and
-  the Wesbank-recon consumption of API slips are out of P4 scope.
+  the fleet-card reconciliation's consumption of API slips are out of P4 scope.
 
 ## 3. Data read surface (REST resource / `frappe.client.*`)
 External consumers read these DocTypes; **their field names are the de-facto contract**:
-- **OCR Fleet Slip** — read by `fleet_management` `monthly_summary.py` and the Fleet Dashboard. Field contract: [FLEET_DASHBOARD_DATA_SPEC.md](FLEET_DASHBOARD_DATA_SPEC.md).
+- **OCR Fleet Slip** — read by `fleet_management` `monthly_summary.py` and the Fleet Dashboard.
 - **OCR Statement / OCR Statement Item** — reconciliation results (status, `recon_status`, `matched_invoice`, `difference`).
 - **OCR Import** — processing records / stats backing.
 

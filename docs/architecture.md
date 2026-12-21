@@ -44,7 +44,7 @@ DN Pipeline:   Drop DN scan in Drive folder → 15-min poll → Gemini API → C
 Fleet Pipeline: Fleet slip → Create OCR Fleet Slip → Vehicle Match → Review
                 ├─ INGEST (a): Drop scan in Drive folder → 15-min poll (back-office/bulk)
                 ├─ INGEST (b): driver-shell phone upload → upload_fleet_slip (P4; idempotent, recon-only, fail-safe)
-                ├─ Fleet card supplier (Wesbank etc.) → captured for reconciliation against monthly fleet card invoice (Matched is the terminal state — no PI from this app)
+                ├─ Fleet card supplier → captured for reconciliation against monthly fleet card invoice (Matched is the terminal state — no PI from this app)
                 └─ Unauthorized / non-card purchase → optional Create Purchase Invoice (rare; supplier = default from OCR Settings)
 
 Statement Pipeline: Drive scan → classifier routes to statement → Gemini API → Create OCR Statement → reconcile lines vs submitted Purchase Invoices → Review mismatches
@@ -179,8 +179,8 @@ frame-locals are as real a key-leak vector as a bad log message) — it can neve
 extraction, matching, or auto-draft. Candidate generation (`tasks/matching.py::supplier_candidates`) is a live-data port of
 jev_lab's own scoring, kept deliberately separate from `match_supplier`/`match_supplier_fuzzy` so
 it can never influence today's matching. Scope: invoice pipeline only — DN, fleet, and statement
-are untouched. See [docs/architecture/OPEN-QUESTIONS.md](architecture/OPEN-QUESTIONS.md) Q17 for
-the full ruling and what "replace the current matcher" would require.
+are untouched. Replacing the current
+matcher would need its own decision (Q17).
 
 ### Duplicate Supplier Invoice Numbers (Q20, v1.13.0)
 

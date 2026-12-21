@@ -48,7 +48,7 @@ Bug-fix release, from a code audit of 9 December and a security ruling on the fl
   again twice (after 2 and 5 seconds) when Gemini answers quickly with a rate-limit or server error. A timeout or a slow
   error is not retried, so the Drive poll takes no longer than before. A payment failure is never retried.
 - **Links on the OCR forms use Frappe's own link builder,** so they follow the right path on Frappe 15 and 16.
-- **The /accounts sign-in page reads "OCR Accounts" on every site** (it said "Star Pops · Accounts"), and its
+- **The /accounts sign-in page reads "OCR Accounts" on every site** (it named one company), and its
   forgot-password link goes to /login.
 
 ## [1.14.5] — 2026-12-09
@@ -107,12 +107,12 @@ Patch release, forced by Google retiring Gemini 2.5 Flash on 1 December 2026. No
 
 ### Changed
 - **Documents are now read by Gemini 3.5 Flash-Lite** (was 2.5 Flash, which Google retires on 1 December 2026). Chosen
-  by a side-by-side test of four models on real Star Pops invoices and fleet slips. It was as accurate on invoices, read
+  by a side-by-side test of four models on real invoices and fleet slips. It was as accurate on invoices, read
   fleet-slip dates better (6 of 7, against 4 of 7), and was about twice as fast. It costs the same or less. The migrate
   moves any site still on a retired model onto its replacement, and the OCR Settings list now offers 3.5 Flash-Lite,
   3.6 Flash and "flash-latest" (ADR-0025).
 - **The Jev shadow trial's default model is now `jev-1.14.0`** (was `jev-1.13.0`), in both the code fallback and the
-  OCR Settings field default. Star Pops already runs the trial on `jev-1.14.0` set by hand (since 2026-10-28), so
+  OCR Settings field default. One site already runs the trial on `jev-1.14.0` set by hand (since 2026-10-28), so
   nothing changes there; a site that turns the trial on later starts on the same model. Same price and limits.
 
 ## [1.14.1] — 2026-10-27
@@ -122,7 +122,7 @@ Patch release. Two fixes found on the first day of 1.14.0 in production.
 ### Fixed
 - **Emailed invoices that were already read are no longer skipped.** The hourly email poll searched only UNREAD mail in
   the Gmail label "OCR Invoices". Gmail delivers mail you forward to your own address already read, so those invoices
-  were silently skipped (Star Pops: nothing from email between 14 and 27 Oct). The poll now takes **every** message in
+  were silently skipped (on one site, nothing from email for 13 days). The poll now takes **every** message in
   the label, oldest first, at most 20 per run (`MAX_EMAILS_PER_POLL`). The label is the queue: a processed email is moved
   to "OCR Processed" as before, an email whose attachments failed 3 times is moved out as before, and an unfinished one
   stays for the next run. The "already imported" check now also counts **Draft Created** and **No Action** (the unread
@@ -131,8 +131,8 @@ Patch release. Two fixes found on the first day of 1.14.0 in production.
 - **Auto-draft skips a re-used invoice number cleanly while the 2023 'Unique' setting exists.** If the database 'Unique'
   setting on Purchase Invoice → Supplier Invoice No is still present (any site that has not removed it), auto-draft now
   looks for the invoice that already holds the number (any supplier, cancelled, any company) and skips with "Invoice number
-  already held by … PI …", instead of failing with a database error and an "Auto-Draft Failed" log row (live: Star Pops
-  `INV-000068`, 27 Oct). Sites that removed the setting are unaffected.
+  already held by … PI …", instead of failing with a database error and an "Auto-Draft Failed" log row (seen on a live
+  site). Sites that removed the setting are unaffected.
 
 ## [1.14.0] — 2026-10-26
 
@@ -160,7 +160,7 @@ Minor release. Q23 (Gemini billing alert), Q22 (v16 app-owned Sidebar), wording 
   `custom_duplicate_bill_approved_by_name` (label "Approved By"); the login stays stored in `custom_duplicate_bill_approved_by`
   (now hidden, label "Approved By (login)") for audit. The approval rules are unchanged. Approvals made before this release
   (the check is off on all sites) would show no name.
-- **Money in the duplicate-number message** reads `R 45,747.00`, in each conflicting invoice's own currency
+- **Money in the duplicate-number message** reads `R 12,345.00`, in each conflicting invoice's own currency
   (`fmt_money`), instead of `45747.0`.
 - **"Upload File" on a new OCR Import is a blue toolbar button** (was under Actions, which v16 hides ungrouped buttons
   into). The Quick Start and User guides say so.
@@ -181,13 +181,13 @@ Minor release. Q23 (Gemini billing alert), Q22 (v16 app-owned Sidebar), wording 
 
 ## [1.13.1] — 2026-10-09
 
-Patch release. **A v16 blocker found on the erp-test end-user walk** (frappe 16.51.0), plus one upload-screen bug that is
+Patch release. **A v16 blocker found on an end-user walk of a v16 test site** (frappe 16.51.0), plus one upload-screen bug that is
 also live on v15.
 
 ### Fixed
 - **Service-item matching failed every import on v16.** `match_service_item` asked the database to sort mappings by
   `LENGTH(description_pattern) DESC`. v16's query builder rejects an SQL expression in `order_by` ("Invalid field format in
-  Order By"), so every OCR import that reached service matching ended in Error on erp-test. The query now sorts by `name` and
+  Order By"), so every OCR import that reached service matching ended in Error there. The query now sorts by `name` and
   the longest-pattern-first order is applied in Python (`_longest_pattern_first`), which behaves the same on v15 and v16. No
   other `order_by`, `fields` or `group_by` in the app uses an expression (checked).
 - **After a manual upload the form never refreshed and showed no result message.** The status poll fell back to
@@ -401,7 +401,7 @@ sweep's only real defects.
 
 ## [1.10.2] — 2026-07-27
 
-Patch release. Fixes a live defect where a per-line invoice discount (ElectraHertz's `%Disc`
+Patch release. Fixes a live defect where a per-line invoice discount (a `%Disc`
 column) was captured correctly by Gemini but never read when building the Purchase Invoice/Receipt
 line — billing at the undiscounted list price instead of the printed, discounted total.
 
@@ -410,8 +410,8 @@ line — billing at the undiscounted list price instead of the printed, discount
   `create_purchase_invoice` and `OCRImport.create_purchase_receipt` built every line from
   `qty × rate` and never read `amount` (the printed line total), even though
   `create_journal_entry` already had the correct `item.amount or (qty × rate)` precedence. Live:
-  invoice `D0236754` — qty 11 @ list rate 53.00, 25% discount, printed total 437.25 — billed at
-  583.00 instead of 437.25 (`OCR-IMP-01106` → `SI0111875`, R1,855.00 vs R1,691.36). Both builders
+  an invoice line — qty 11 @ list rate 53.00, 25% discount, printed total 437.25 — billed at
+  583.00 instead of 437.25, and the whole invoice about 10% too high. Both builders
   now derive the line's rate as `effective_total / (qty or 1)` (`effective_total` = extracted
   `amount` when present and non-zero, else `qty × rate`; `qty or 1` matches the SAME coercion both
   builders already apply to the built qty, including the qty=0 edge case — a review catch: the
@@ -434,7 +434,7 @@ line — billing at the undiscounted list price instead of the printed, discount
   release generalized from.
 - **Second-order fix: the tax-inclusivity detector no longer misreads a discounted invoice as
   tax-inclusive.** `_detect_tax_inclusive_rates` summed raw `qty × rate`, so the inflated
-  (undiscounted) line total sat closer to `total_amount` than to `subtotal` on `D0236754`, wrongly
+  (undiscounted) line total sat closer to `total_amount` than to `subtotal` on that invoice, wrongly
   classifying an ordinary VAT-exclusive invoice as inclusive and posting the wrong VAT on top of an
   already-wrong line total. It now sums the same amount-aware effective total the PI/PR builders
   use; for a non-discounted invoice `amount` already equals `qty × rate`, so this is a no-op there.
@@ -451,14 +451,14 @@ line — billing at the undiscounted list price instead of the printed, discount
   is the line internally consistent GIVEN its own stated `discount_percentage` — `qty × rate ×
   (1 − discount_percentage/100)` (expected) vs the extracted `amount`. A first cut compared raw
   `qty × unit_price` against `amount`, which fired on every line for a supplier who discounts every
-  line (ElectraHertz) — warning fatigue that trains reviewers to click through, destroying the value
+  line — warning fatigue that trains reviewers to click through, destroying the value
   of check 2. Corrected before release: a properly-declared, internally-consistent discounted line
   is silent; it still warns when `discount_percentage` is 0/absent but `amount` diverges from
   `qty × rate` anyway (a legacy pre-this-release record, or an undeclared/mis-keyed discount), or
   when a declared discount doesn't reconcile with the extracted amount. (2) whole document,
   `Σ(effective line total)` vs the CORRECT reference total — catches a self-contradictory OCR
-  record independent of discounts (live: `OCR-IMP-01106` line 3 carried qty/rate/amount from a
-  *different* invoice, `D0237213`, on the same scanned page — internally consistent given ITS OWN
+  record independent of discounts (live: one line carried qty/rate/amount from a
+  *different* invoice on the same scanned page — internally consistent given ITS OWN
   discount, so check 1 is silent on it; check 2 is what catches the cross-invoice bleed). A review
   catch before release: the first cut always compared against `subtotal`, which is
   tax-inclusivity-blind — on a tax-INCLUSIVE invoice the line amounts already include tax, so the
@@ -549,23 +549,23 @@ diagnostics from persisting secret-bearing exception text.
 
 ## [1.9.0] — 2026-07-10
 
-Invoice-path release closing OPEN-QUESTIONS Q9, Q10 (as ruled by Willie 2026-07-10), and Q11 (opened the same day by the Q4 auto-draft probe). No cross-app surface delta.
+Invoice-path release closing OPEN-QUESTIONS Q9, Q10 (as ruled by the owner 2026-07-10), and Q11 (opened the same day by the Q4 auto-draft probe). No cross-app surface delta.
 
 ### Added
-- **Auto-draft totals-reconciliation gate (Q11).** Auto-draft now skips a high-confidence match — routing it to human review with an amount-naming reason — when the extracted line rates don't reconcile with the extracted totals. A PI builds from `qty × rate`, so a **globally-discounted invoice** (the discount landed in Gemini's extracted subtotal but not the per-line rates — the schema has no discount field) systematically **over-drafts**: the live specimen `OCR-IMP-01918` (Cactus) auto-drafted **R2,654.98 against a R2,522.22 invoice** (a 5% discount, R132.76 over). The gate compares `Σ(qty × rate)` against the extracted **subtotal** (tax-exclusive rates) or the **total** (tax-inclusive rates — detected via the existing `_detect_tax_inclusive_rates`, so inclusive invoices don't false-fail by the tax amount), skipping when the deviation exceeds tolerance `max(1%, R1.00)`. Bidirectional (over- **and** under-draft). Degenerate cases (no subtotal → `total − tax` fallback; zero line sum → unverifiable) pass rather than block. **Manual creation is untouched** — the gate is auto-draft-only (ADR-0002's review-first path is the human answer to a flagged discount). Tolerance is module constants, not a new setting. Audit rides the existing `auto_draft_skipped_reason` field — diagnosing a skip is a group-by, as before.
+- **Auto-draft totals-reconciliation gate (Q11).** Auto-draft now skips a high-confidence match — routing it to human review with an amount-naming reason — when the extracted line rates don't reconcile with the extracted totals. A PI builds from `qty × rate`, so a **globally-discounted invoice** (the discount landed in Gemini's extracted subtotal but not the per-line rates — the schema has no discount field) systematically **over-drafts**: one live invoice with a 5% discount was auto-drafted **about 5% too high**. The gate compares `Σ(qty × rate)` against the extracted **subtotal** (tax-exclusive rates) or the **total** (tax-inclusive rates — detected via the existing `_detect_tax_inclusive_rates`, so inclusive invoices don't false-fail by the tax amount), skipping when the deviation exceeds tolerance `max(1%, R1.00)`. Bidirectional (over- **and** under-draft). Degenerate cases (no subtotal → `total − tax` fallback; zero line sum → unverifiable) pass rather than block. **Manual creation is untouched** — the gate is auto-draft-only (ADR-0002's review-first path is the human answer to a flagged discount). Tolerance is module constants, not a new setting. Audit rides the existing `auto_draft_skipped_reason` field — diagnosing a skip is a group-by, as before.
 
 ### Changed
-- **Chained match confidence — supplier-keyed item tiers cap to the supplier's confidence (Q10, ruled *cap, don't skip* by Willie 2026-07-10).** The two supplier-keyed item tiers (`Item Supplier` lookup and supplier-scoped `OCR Item Alias`) previously returned **Auto Matched** even when the parent supplier was only a fuzzy **Suggested** guess — an item shown at high confidence keyed off a guessed supplier. They now return the **min of the chain**: under a Suggested supplier those tiers display **Suggested** (the item pre-fill is kept — nothing is dropped). Confirmed / exact / manually-set suppliers behave exactly as before. Threaded consistently through both the invoice (`api._run_matching`) and delivery-note (`dn_api._run_dn_matching`) paths. No effect on auto-draft (a Suggested supplier already blocked it — now regression-asserted so the capped item statuses can't accidentally unblock anything). Non-supplier-keyed tiers (global alias, exact name/code, fuzzy) are unaffected — they resolve regardless of which supplier this is.
+- **Chained match confidence — supplier-keyed item tiers cap to the supplier's confidence (Q10, ruled *cap, don't skip* by the owner 2026-07-10).** The two supplier-keyed item tiers (`Item Supplier` lookup and supplier-scoped `OCR Item Alias`) previously returned **Auto Matched** even when the parent supplier was only a fuzzy **Suggested** guess — an item shown at high confidence keyed off a guessed supplier. They now return the **min of the chain**: under a Suggested supplier those tiers display **Suggested** (the item pre-fill is kept — nothing is dropped). Confirmed / exact / manually-set suppliers behave exactly as before. Threaded consistently through both the invoice (`api._run_matching`) and delivery-note (`dn_api._run_dn_matching`) paths. No effect on auto-draft (a Suggested supplier already blocked it — now regression-asserted so the capped item statuses can't accidentally unblock anything). Non-supplier-keyed tiers (global alias, exact name/code, fuzzy) are unaffected — they resolve regardless of which supplier this is.
 
 ### Refactored
-- **`_build_taxes_from_template` takes explicit args; the fleet `SimpleNamespace` proxy is deleted (Q9).** The v1.8.0 fleet Actual-VAT path (Q7a) called the invoice pipeline's tax builder through a `SimpleNamespace` faking an OCR Import — all six read-attributes were covered then, but any future attribute read would have AttributeError'd the fleet path on prod while the fully-mocked suite stayed green. The helper now takes `(tax_template, company, tax_amount, rates_include_tax)`; the inclusive-rate detector stays a doc read at the invoice call site (`_detect_tax_inclusive_rates(self)`) and is passed in, while the fleet caller passes `rates_include_tax=False` (a slip is a single amount — the same result the old `subtotal=0` proxy forced). The Actual-row injection semantics (ADR-0008: inject only into pure-Actual templates — the Cargo Compass fix) are **byte-identical** before/after, proven by the existing PI/PR/fleet integration tests through the create methods plus new direct-unit coverage of the refactored signature, and by a real-bench smoke (driver-dev: percentage PI net 1000/grand 1150; Actual PI VAT 150 injected; fleet Direct-Expense PI net 500/grand 575 — all rolled back).
+- **`_build_taxes_from_template` takes explicit args; the fleet `SimpleNamespace` proxy is deleted (Q9).** The v1.8.0 fleet Actual-VAT path (Q7a) called the invoice pipeline's tax builder through a `SimpleNamespace` faking an OCR Import — all six read-attributes were covered then, but any future attribute read would have AttributeError'd the fleet path on prod while the fully-mocked suite stayed green. The helper now takes `(tax_template, company, tax_amount, rates_include_tax)`; the inclusive-rate detector stays a doc read at the invoice call site (`_detect_tax_inclusive_rates(self)`) and is passed in, while the fleet caller passes `rates_include_tax=False` (a slip is a single amount — the same result the old `subtotal=0` proxy forced). The Actual-row injection semantics (ADR-0008: inject only into pure-Actual templates — the customs-broker fix) are **byte-identical** before/after, proven by the existing PI/PR/fleet integration tests through the create methods plus new direct-unit coverage of the refactored signature, and by a real-bench smoke (driver-dev: percentage PI net 1000/grand 1150; Actual PI VAT 150 injected; fleet Direct-Expense PI net 500/grand 575 — all rolled back).
 
 ### Fixed
 - **Q11 gate is tax-inclusivity-aware** (code-review catch during this release). An earlier cut of the gate compared the line sum against the tax-exclusive subtotal unconditionally, which false-failed every legitimately **tax-inclusive** invoice (rates already include VAT — a first-class path the PI builder honours via `included_in_print_rate`) by the full tax amount, silently disabling auto-draft for that whole class. The gate now reconciles inclusive rates against the total (see Added above). Fail-safe direction (it only ever skipped to review), but the feature is now correct for inclusive suppliers.
 
 ## [1.8.0] — 2026-07-10
 
-Architecture-register backlog sweep (OPEN-QUESTIONS Q6, Q7a–d, Q8 as ruled by Willie 2026-07-09, plus the ADR-0011 CI gate).
+Architecture-register backlog sweep (OPEN-QUESTIONS Q6, Q7a–d, Q8 as ruled by the owner 2026-07-09, plus the ADR-0011 CI gate).
 
 ### Added
 - **Opt-in Fleet Card auto-record (Q8 lever 1).** New OCR Settings check **Enable Fleet Card Auto-Record** (off by default — ADR-0002's review-first philosophy). When on, a Fleet Card slip that lands or updates to `Matched` with **high confidence** is completed via the existing `mark_recorded()` path, clearing the grew-to-34+ manual backlog at the source. High confidence = `fleet_vehicle` set with a **confirmed** match (exact `Auto Matched` or driver/operator `Confirmed` — never a fuzzy `Suggested`) AND the recon payload present (Fuel: litres + total; Toll: total). `Other`-type slips (unauthorized flag) never auto-record. Audit mirrors auto-draft: an `auto_recorded` flag plus `auto_record_skipped_reason`, so "why didn't it auto-record" is a group-by, not a debugging session. Triggers on both the extraction pipeline (`fleet_gemini_process`) and Desk-side saves that reach `Matched` (controller `on_update`). ADR-0003 invariants hold and are regression-tested: `purchase_invoice` stays NULL, Direct Expense slips are never touched, and with the setting off behavior is test-proven identical to v1.7.0. `fleet_management`'s `monthly_summary.py` reads both `Matched` and `Completed` (verified in that repo), so the consumer sees no change.
@@ -584,18 +584,18 @@ Architecture-register backlog sweep (OPEN-QUESTIONS Q6, Q7a–d, Q8 as ruled by 
 ## [1.7.0] — 2026-07-09
 
 ### Added
-- **Folded the `starpops_accounts` read-only React dashboard into this app (ADR-0010 executed; OPEN-QUESTIONS Q5).** The standalone Mint-pattern SPA is now part of `erpocr_integration` — one `bench get-app`, one version, one CHANGELOG. It serves at the website route **`/accounts`** (`website_route_rules` catch-all → `www/accounts.html`; the standalone's already-shipped, UAT-passed serving model, preserved as-is) and appears as an **OCR Accounts** tile on `/apps`. Source lives in `frontend/` at the repo root (Vite + React 19 + TS + Tailwind 4 + frappe-react-sdk); the build emits to `erpocr_integration/public/accounts/` (base `/assets/erpocr_integration/accounts/`) and copies the shell to `erpocr_integration/www/accounts.html`. The dashboard is **read-only, zero writes** — it reads OCR Import / OCR Delivery Note / OCR Fleet Slip counts and lists via generic `frappe.client` (`get_count`/`get_list`) as the logged-in user; there is no write path and no new whitelisted method (data access rides the existing `frappe.client` read surface — CROSS_APP_SURFACE.md §3, unchanged).
+- **Folded the standalone read-only React accounts dashboard into this app (ADR-0010 executed; OPEN-QUESTIONS Q5).** The standalone Mint-pattern SPA is now part of `erpocr_integration` — one `bench get-app`, one version, one CHANGELOG. It serves at the website route **`/accounts`** (`website_route_rules` catch-all → `www/accounts.html`; the standalone's already-shipped, UAT-passed serving model, preserved as-is) and appears as an **OCR Accounts** tile on `/apps`. Source lives in `frontend/` at the repo root (Vite + React 19 + TS + Tailwind 4 + frappe-react-sdk); the build emits to `erpocr_integration/public/accounts/` (base `/assets/erpocr_integration/accounts/`) and copies the shell to `erpocr_integration/www/accounts.html`. The dashboard is **read-only, zero writes** — it reads OCR Import / OCR Delivery Note / OCR Fleet Slip counts and lists via generic `frappe.client` (`get_count`/`get_list`) as the logged-in user; there is no write path and no new whitelisted method (data access rides the existing `frappe.client` read surface — CROSS_APP_SURFACE.md §3, unchanged).
 - **App-tile permission gate — 3-doctype read union.** `erpocr_integration.dashboard.permission.has_app_permission` (wired via the `add_to_apps_screen` tile's `has_permission` callback — Frappe has no top-level `has_app_permission` hook) passes for Administrator, System Manager, or **read on any of** OCR Import / OCR Delivery Note / OCR Fleet Slip — so a user who can see any one queue gets the tile, and someone with none doesn't. It gates the **tile only**: the `/accounts` route is a public www shell, and the authoritative check is Frappe's per-doctype permission on every `get_list`/`get_count` the SPA makes (run as the logged-in user), so an unpermitted user who navigates directly lands on the login/empty state, never data.
 - **`ocr-logo.svg`** tile icon (the launcher tile referenced a logo that never shipped).
 
 ### Deploy note
-- **The built SPA dist is committed** (`erpocr_integration/public/accounts/*` + `www/accounts.html`), so the app installs and serves the dashboard with **zero Node/npm step at deploy** — the same managed-host pattern `fleet_management` uses for its dashboard. Rebuild after changing `frontend/`: `cd frontend && npm ci && npm run build` (writes the committed dist; no source map is emitted). This supersedes ADR-0010's "Starktail needs a Node build step" consequence — no Starktail image-build change is required for the SPA to serve.
+- **The built SPA dist is committed** (`erpocr_integration/public/accounts/*` + `www/accounts.html`), so the app installs and serves the dashboard with **zero Node/npm step at deploy** — the same managed-host pattern `fleet_management` uses for its dashboard. Rebuild after changing `frontend/`: `cd frontend && npm ci && npm run build` (writes the committed dist; no source map is emitted). This supersedes ADR-0010's "the hosting provider needs a Node build step" consequence — no image-build change on the host is required for the SPA to serve.
 - Both Codex-review fixes from the standalone rolled forward: the 3-doctype permission union (above) and clear-password-on-failed-login in the SPA login form.
 
 ## [1.6.0] — 2026-07-07
 
 ### Changed
-- **`upload_fleet_slip` accepts the plain `Driver` role (driver-shell GAP 2 closed at root — architecture decision D0, 2026-07-06).** Real drivers hold only the portfolio-wide `Driver` persona role (used by `fleet_management` and `starpops_assets` — any future holder of it gains slip upload, which is D0's intent), so every shell slip 403'd unless the site-provisioned `OCR Fleet Driver` role was granted per user (hit live twice: Phase-6 device smoke 2026-06-26, driver-shell WP1 verification 2026-07-06). The endpoint's permission gate now passes on `OCR Fleet Slip` create **or** `"Driver" in frappe.get_roles()` — the same possession-based posture as `fleet_management.api.submit_vehicle_inspection`. The widening is deliberately **endpoint-scoped, not a doctype-perm row**: Desk posture is unchanged (a Driver System User still can't create slips in Desk), no migrate is needed, and the known prod Custom-DocPerm shadow on OCR Fleet Slip cannot render it inert. `OCR Fleet Driver` still passes via the doctype perm and is demoted to a belt-and-braces runbook grant. Everything else about the contract — same-user idempotent `client_request_id` replay (cross-user replay is newly rejected, see Security below), `captured_at` normalization, the recon-only invariant, the `vehicle_registration` relief path — is unchanged (posture tests added).
+- **`upload_fleet_slip` accepts the plain `Driver` role (driver-shell GAP 2 closed at root — architecture decision D0, 2026-07-06).** Real drivers hold only the portfolio-wide `Driver` persona role (used by `fleet_management` and an assets app — any future holder of it gains slip upload, which is D0's intent), so every shell slip 403'd unless the site-provisioned `OCR Fleet Driver` role was granted per user (hit live twice: Phase-6 device smoke 2026-06-26, driver-shell WP1 verification 2026-07-06). The endpoint's permission gate now passes on `OCR Fleet Slip` create **or** `"Driver" in frappe.get_roles()` — the same possession-based posture as `fleet_management.api.submit_vehicle_inspection`. The widening is deliberately **endpoint-scoped, not a doctype-perm row**: Desk posture is unchanged (a Driver System User still can't create slips in Desk), no migrate is needed, and the known prod Custom-DocPerm shadow on OCR Fleet Slip cannot render it inert. `OCR Fleet Driver` still passes via the doctype perm and is demoted to a belt-and-braces runbook grant. Everything else about the contract — same-user idempotent `client_request_id` replay (cross-user replay is newly rejected, see Security below), `captured_at` normalization, the recon-only invariant, the `vehicle_registration` relief path — is unchanged (posture tests added).
 
 ### Security
 - **Idempotent replay is now owner-scoped** (review finding on the widened surface). Previously any authenticated caller presenting another user's `client_request_id` received the duplicate envelope (the slip's name + status). The replay path now returns it only to the slip's owner; anyone else gets a PermissionError. A legitimate replay is always same-user (the shell generates the UUID per capture on one device). Same gap exists in `fleet_management`'s `submit_vehicle_inspection` replay — flagged for that repo.
@@ -608,10 +608,10 @@ Architecture-register backlog sweep (OPEN-QUESTIONS Q6, Q7a–d, Q8 as ruled by 
 
 ## [1.5.0] — 2026-07-06
 
-Roadmap build from the 2026-07-06 live-system review (`docs/reviews/REVIEW-LIVE-erpocr_integration-2026-07-06.md`) — findings referenced below by review ID.
+Roadmap build from the 2026-07-06 live-system review — findings referenced below by review ID.
 
 ### Added
-- **Customs/import VAT handled correctly (review V1 — the Cargo Compass fix).** New OCR Settings field **Import (Actual VAT) Tax Template**. When set, template auto-selection runs a ratio test: extracted VAT that is far from the standard percentage of the subtotal (customs brokers bill import VAT as a fixed amount — observed on prod at 7.5x-111% of subtotal vs ~15%) selects the Actual-type import template instead of the percentage default. `_build_taxes_from_template` then **injects the extracted `tax_amount` into the template's first Actual row**, so the draft PI posts the real customs VAT against the VAT-control account — previously the accountant re-keyed the tax table on every customs invoice. Acceptance-tested against prod PI `ACC-PINV-2026-00416` (net R57,614.30 + Actual VAT R64,038.90). Setting unset → behavior unchanged.
+- **Customs/import VAT handled correctly (review V1 — the customs-broker fix).** New OCR Settings field **Import (Actual VAT) Tax Template**. When set, template auto-selection runs a ratio test: extracted VAT that is far from the standard percentage of the subtotal (customs brokers bill import VAT as a fixed amount — observed on prod at 7.5x-111% of subtotal vs ~15%) selects the Actual-type import template instead of the percentage default. `_build_taxes_from_template` then **injects the extracted `tax_amount` into the template's first Actual row**, so the draft PI posts the real customs VAT against the VAT-control account — previously the accountant re-keyed the tax table on every customs invoice. Acceptance-tested against a real customs invoice (Actual VAT higher than the net amount). Setting unset → behavior unchanged.
 - **Back-link from created documents to their OCR Import (review U1).** New read-only `custom_ocr_import` Link field on Purchase Invoice / Purchase Receipt / Journal Entry, set at creation — one click from the accounting document back to the OCR staging record (raw extraction, match state, retry). Installed by the new `install.setup_custom_fields()` (runs on install + every migrate).
 
 ### Fixed
@@ -660,7 +660,7 @@ Roadmap build from the 2026-07-06 live-system review (`docs/reviews/REVIEW-LIVE-
 
 ## [1.2.0] — 2026-06-03
 
-OCR Fleet Slip workflow now branches by `posting_mode`. Fleet Card slips (paid via a fleet card provider like Wesbank) close as **control records** with no Purchase Invoice — the provider's monthly invoice in `fleet_management` is the source of truth for the cost, and a per-slip PI would double-count. Direct Expense slips (paid on a business debit/credit card) keep the existing PI flow.
+OCR Fleet Slip workflow now branches by `posting_mode`. Fleet Card slips (paid via a fleet card provider) close as **control records** with no Purchase Invoice — the provider's monthly invoice in `fleet_management` is the source of truth for the cost, and a per-slip PI would double-count. Direct Expense slips (paid on a business debit/credit card) keep the existing PI flow.
 
 ### Fleet Card terminal disposition
 - New whitelisted `mark_recorded()` method on [ocr_fleet_slip.py](erpocr_integration/erpnext_ocr/doctype/ocr_fleet_slip/ocr_fleet_slip.py) — Fleet Card-only, transitions `Matched` / `Needs Review` → `Completed` with `purchase_invoice` NULL. Guards: posting_mode must be `Fleet Card`, status must be reviewable, `fleet_vehicle` must be linked.
@@ -683,13 +683,13 @@ OCR Fleet Slip workflow now branches by `posting_mode`. Fleet Card slips (paid v
 - 664 tests pass (+9 over v1.1.6's 655). ruff + ruff-format clean.
 
 ### Scope (deliberate)
-- **No backfill patch** for existing prod slips. Pre-deploy audit (read-only API probe against erp.starpops.co.za on 2026-06-03) shows: **17 Matched/Draft-Created slips with `posting_mode = "Fleet Card"`** — accounting closes 16 of them manually via the new Mark Recorded button (the 1 Draft Created completes naturally via doc_events when the PI submits). **Plus 19 Matched/Needs-Review slips with `posting_mode = ""`** (empty — never auto-set, likely from a vehicle linked without `vehicle_match_status = Confirmed`); these show neither button under v1.2.0's mode-gated UI, but `posting_mode` is now operator-editable so accounting picks the right mode per slip during review. No Direct Expense slips currently in flight on prod.
+- **No backfill patch** for existing prod slips. Pre-deploy audit (read-only API probe of the live site on 2026-06-03) shows: **17 Matched/Draft-Created slips with `posting_mode = "Fleet Card"`** — accounting closes 16 of them manually via the new Mark Recorded button (the 1 Draft Created completes naturally via doc_events when the PI submits). **Plus 19 Matched/Needs-Review slips with `posting_mode = ""`** (empty — never auto-set, likely from a vehicle linked without `vehicle_match_status = Confirmed`); these show neither button under v1.2.0's mode-gated UI, but `posting_mode` is now operator-editable so accounting picks the right mode per slip during review. No Direct Expense slips currently in flight on prod.
 - **`custom_fleet_control_account` left in place** but is now vestigial on the Fleet Card path (still captured on the slip, no longer flows into a PI since no PI is created on Fleet Card slips). Cleanup TBD in a future release once usage patterns are stable.
 - No changes to fleet_management. Reuse of `Completed` for the new control-record disposition means `fleet_management/monthly_summary.py`'s reader filter doesn't need updating.
 
 ## [1.1.6] — 2026-05-28
 
-Hotfix for the v1.1.5 graceful-degradation regression. Surfaced on the Cactus site, where `fleet_management` isn't installed — the OCR workspace crashed with "Field fleet_vehicle is referring to non-existing doctype Fleet Vehicle" the moment the workspace number cards loaded.
+Hotfix for the v1.1.5 graceful-degradation regression. Surfaced on a site where `fleet_management` isn't installed — the OCR workspace crashed with "Field fleet_vehicle is referring to non-existing doctype Fleet Vehicle" the moment the workspace number cards loaded.
 
 ### Conditional Custom Field install for `OCR Import.fleet_vehicle`
 - v1.1.5 declared `fleet_vehicle` as a hard `Link → Fleet Vehicle` in [ocr_import.json](erpocr_integration/erpnext_ocr/doctype/ocr_import/ocr_import.json). That ate meta resolution on any site without the Fleet Vehicle doctype, regardless of the v1.1.5 JS toggle — meta loads before JS runs, and the workspace eagerly resolves OCR Import meta to render its number cards.
@@ -705,7 +705,7 @@ Hotfix for the v1.1.5 graceful-degradation regression. Surfaced on the Cactus si
 - Re-runs `setup_optional_custom_fields()` so sites that already have `fleet_management` come out with the Custom Field provisioned in one upgrade step. Frappe's standard JSON sync handles removal of the lingering DocField record from the old install.
 
 ### Scope (deliberate)
-- **OCR Fleet Slip's `fleet_vehicle` is unchanged.** Same Link-options shape, same theoretical vulnerability — but it's load-bearing for the fleet pipeline (vehicle matching, posting mode, supplier resolution) and there's no expectation that doctype works on a site without `fleet_management`. Cactus doesn't reference OCR Fleet Slip from any workspace card, so it doesn't trip the same crash. Out-of-scope for this hotfix.
+- **OCR Fleet Slip's `fleet_vehicle` is unchanged.** Same Link-options shape, same theoretical vulnerability — but it's load-bearing for the fleet pipeline (vehicle matching, posting mode, supplier resolution) and there's no expectation that doctype works on a site without `fleet_management`. That site doesn't reference OCR Fleet Slip from any workspace card, so it doesn't trip the same crash. Out-of-scope for this hotfix.
 - No data migration. The DB column `fleet_vehicle` on `tabOCR Import` survives across the field-type change (DocField → Custom Field, same fieldname). Existing values are preserved on sites with `fleet_management`.
 
 ### Tests
@@ -726,10 +726,10 @@ Fleet Vehicle tagging at OCR review time. Pairs with `fleet_management` v0.11.2 
 
 ## [1.1.4] — 2026-05-26
 
-Drive-scan hardening + OCR-aware plate canonicalization, surfaced by inspecting live prod (`erp.starpops.co.za`). Three independent fixes plus a fleet-workflow docs correction.
+Drive-scan hardening + OCR-aware plate canonicalization, surfaced by inspecting a live site. Three independent fixes plus a fleet-workflow docs correction.
 
 ### Drive scan: persist Error placeholder on pre-extraction failures
-- Prod was logging the same `Empty content for Scanned_20260320-0831.pdf` Error Log entry every 15-minute fleet poll (~28×/day for >2 months, 200 entries in the last 7 days alone). Root cause: in [drive_integration.py](erpocr_integration/tasks/drive_integration.py), when `_download_file` returned empty / the file was oversize / magic bytes mismatched, the scan handler logged an error and returned `False` **without** creating a placeholder OCR Import (or OCR Delivery Note / OCR Fleet Slip). The existing `MAX_DRIVE_RETRIES=3` dedup branch counts rows by `drive_file_id` — with no row, every poll re-discovered and re-failed the same bad file forever.
+- Prod was logging the same `Empty content for <file>.pdf` Error Log entry every 15-minute fleet poll (~28×/day for >2 months, 200 entries in the last 7 days alone). Root cause: in [drive_integration.py](erpocr_integration/tasks/drive_integration.py), when `_download_file` returned empty / the file was oversize / magic bytes mismatched, the scan handler logged an error and returned `False` **without** creating a placeholder OCR Import (or OCR Delivery Note / OCR Fleet Slip). The existing `MAX_DRIVE_RETRIES=3` dedup branch counts rows by `drive_file_id` — with no row, every poll re-discovered and re-failed the same bad file forever.
 - New `_record_drive_scan_failure()` helper inserts a `status=Error` placeholder with `drive_file_id`, `drive_retry_count`, and `error_log` set so the dedup branch on the next poll counts it and eventually skips the file after `MAX_DRIVE_RETRIES`. Wired into all three scan paths (invoice `_process_scan_file`, DN `_process_dn_scan_file`, fleet `_process_fleet_scan_file`) at all three failure branches (empty / oversize / bad magic bytes).
 - Tolerates the per-doctype field shape diff: OCR Fleet Slip lacks `source_filename`; its `error_log` is Small Text rather than a Link to Error Log.
 - Total downloads on a permanently-bad file are now bounded at `MAX_DRIVE_RETRIES + 1 = 4`, then silently skipped until the file is manually removed from the scan folder.
@@ -744,7 +744,7 @@ Drive-scan hardening + OCR-aware plate canonicalization, surfaced by inspecting 
 - Return shape (`{file_id, shareable_link, folder_path}`) unchanged across all exit paths.
 
 ### Fleet workflow docs corrected
-- `CLAUDE.md` and `OCR_Fleet_Slip_Guide.md` previously claimed fleet slips "always create Purchase Invoice — both fleet card and direct expense vehicles create PIs". In practice the accounts team reconciles fleet-card slips against the monthly Wesbank invoice rather than creating individual PIs — matching the 32-slip / 0-PI ratio observed in prod.
+- `CLAUDE.md` and `OCR_Fleet_Slip_Guide.md` previously claimed fleet slips "always create Purchase Invoice — both fleet card and direct expense vehicles create PIs". In practice the accounts team reconciles fleet-card slips against the monthly fleet card invoice rather than creating individual PIs — matching the 32-slip / 0-PI ratio observed in prod.
 - Updated to reflect that `Matched` is the primary terminal state for fleet-card slips, and `create_purchase_invoice()` is the exception path for unauthorized / off-card spend (slip_type=Other / unauthorized_flag=1). Driver-facing guide aligned similarly.
 
 ### Tests
@@ -764,7 +764,7 @@ Bulk-review ergonomics: a doc-level Cost Center selector on OCR Import so the ac
 
 ## [1.1.2] — 2026-05-12
 
-Reliability fix for the Gemini ingestion path: a Drive batch on a fresh Empire Vending site surfaced `rq.timeouts.JobTimeoutException` on a large PDF because rate-limit stagger was being double-counted (caller-side `time.sleep(5)` between enqueues **and** in-job `time.sleep(queue_position * 5)` inside each worker), and the 300s job timeout left no headroom for the 5-attempt × ≤60s + ≤225s retry shape in `_call_gemini_api`. Documentation also gained a prepay-credit-depletion warning — the same incident's first failure mode was a 429 that read as a rate-limit error but was actually a depleted Tier 1 prepay balance.
+Reliability fix for the Gemini ingestion path: a Drive batch on a fresh site surfaced `rq.timeouts.JobTimeoutException` on a large PDF because rate-limit stagger was being double-counted (caller-side `time.sleep(5)` between enqueues **and** in-job `time.sleep(queue_position * 5)` inside each worker), and the 300s job timeout left no headroom for the 5-attempt × ≤60s + ≤225s retry shape in `_call_gemini_api`. Documentation also gained a prepay-credit-depletion warning — the same incident's first failure mode was a 429 that read as a rate-limit error but was actually a depleted Tier 1 prepay balance.
 
 ### Stagger refactor — single source of truth at the caller
 - Removed in-job stagger sleep from all four processor functions: `gemini_process` ([api.py](erpocr_integration/api.py)), `dn_gemini_process` ([dn_api.py](erpocr_integration/dn_api.py)), `fleet_gemini_process` ([fleet_api.py](erpocr_integration/fleet_api.py)), `statement_gemini_process` ([statement_api.py](erpocr_integration/statement_api.py)). Dropped the `queue_position` kwarg from those signatures and from four helpers in [drive_integration.py](erpocr_integration/tasks/drive_integration.py) (`_process_scan_file`, `_process_statement_file`, `_process_dn_scan_file`, `_process_fleet_scan_file`).
@@ -791,7 +791,7 @@ Operational polish for the OCR Fleet Slip Reader role and a defence-in-depth fix
 
 ### OCR Fleet Slip Reader gains write permission
 - The role can now resolve "Needs Review" records — correct a misread vehicle plate, mark a non-fleet slip as No Action — without holding the broader OCR Manager role. `create`, `delete`, `submit` stay zero, so the reader can't fabricate or destroy fleet slips.
-- Driven by a real workflow: fleet card slips are a control register reconciled against Wesbank statements; the operations user reviewing them needs to fix Gemini misreads (registration plates on photographed slips are unreliable) but should not be able to create new slips or touch the rest of the OCR pipeline.
+- Driven by a real workflow: fleet card slips are a control register reconciled against the card provider's statements; the operations user reviewing them needs to fix Gemini misreads (registration plates on photographed slips are unreliable) but should not be able to create new slips or touch the rest of the OCR pipeline.
 
 ### `ignore_user_permissions` on `fleet_vehicle` and `cost_center`
 - Added `"ignore_user_permissions": 1` to the `fleet_vehicle` and `cost_center` Link fields on `OCR Fleet Slip` so depot-scoped User Permissions on those linked DocTypes don't filter the Fleet Slip list. Fleet card slips are company-wide; a depot-scoped user monitoring fleet card usage needs to see every slip regardless of which depot owns the vehicle.
@@ -830,7 +830,7 @@ Sites that already have Custom DocPerm rows on OCR Fleet Slip (typically created
 
 ## [1.1.0] — 2026-04-28
 
-OCR Import item matching now uses ERPNext's standard `Item Supplier` table, and learns supplier-product mappings as users confirm matches. Defaults adapt to the deploying site's data — no Starpops-specific behaviour.
+OCR Import item matching now uses ERPNext's standard `Item Supplier` table, and learns supplier-product mappings as users confirm matches. Defaults adapt to the deploying site's data — no company-specific behaviour.
 
 ### Schema
 - New field `product_code` on `OCR Import Item` (Data, length 140, read-only). Stores the supplier's own SKU as printed on the invoice — previously this signal was packed into `item_name` as a matching shortcut, which has been dropped in favour of a dedicated field.
@@ -900,7 +900,7 @@ Fixes from a dual-model review pass (second-opinion audit surfaced gaps the firs
 ## [1.0.3] — 2026-04-23
 
 ### Added
-- New role **OCR Fleet Slip Reader** — narrow, read-only access to `OCR Fleet Slip` only. Intended for cross-app integration with `fleet_management`, where the Fleet Manager needs to click through from the Fuel Efficiency Tracker to a fuel slip scan for fraud review (Wesbank-reported litres vs driver's handwritten correction). Grants `read + report + print` on `OCR Fleet Slip` and **nothing else** — explicitly excluded from `OCR Statement`, `OCR Supplier Alias`, `OCR Delivery Note`, `OCR Import`, and every other OCR doctype so supplier/invoice data stays private. Shipped as a fixture; assign via `User → Roles` after migrate. Scope is locked down by a regression test (`tests/test_fleet_slip_reader_role.py`) that fails the build if the role appears anywhere beyond its intended doctype.
+- New role **OCR Fleet Slip Reader** — narrow, read-only access to `OCR Fleet Slip` only. Intended for cross-app integration with `fleet_management`, where the Fleet Manager needs to click through from the Fuel Efficiency Tracker to a fuel slip scan for fraud review (card-provider-reported litres vs driver's handwritten correction). Grants `read + report + print` on `OCR Fleet Slip` and **nothing else** — explicitly excluded from `OCR Statement`, `OCR Supplier Alias`, `OCR Delivery Note`, `OCR Import`, and every other OCR doctype so supplier/invoice data stays private. Shipped as a fixture; assign via `User → Roles` after migrate. Scope is locked down by a regression test (`tests/test_fleet_slip_reader_role.py`) that fails the build if the role appears anywhere beyond its intended doctype.
 
 ## [1.0.2] — 2026-04-23
 
