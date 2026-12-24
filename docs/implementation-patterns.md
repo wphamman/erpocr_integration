@@ -1,9 +1,8 @@
 # Implementation Patterns — ERPNext OCR Integration
 
-> Knowledge file imported by [CLAUDE.md](../CLAUDE.md). Coding invariants an agent must respect
+> Knowledge file, opened when needed from [CLAUDE.md](../CLAUDE.md). Coding invariants an agent must respect
 > when editing this app, the matching system, and the Gemini output schema. System map is in
-> [architecture.md](architecture.md). Durable cross-app Frappe rules live in
-> `~/.claude/frappe-app-learnings.md` — do not duplicate them here.
+> [architecture.md](architecture.md). The full reasons behind the short rules are in [gotchas.md](gotchas.md).
 
 ## Critical Implementation Patterns
 

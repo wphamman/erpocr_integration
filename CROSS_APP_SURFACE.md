@@ -134,7 +134,7 @@ with `fleet_management` via ERPNext Custom Fields (§4). There is **no `required
 
 ### 2b. DocType controller methods (Desk-form actions — invoked via `run_doc_method`)
 **Intended for this app's own Desk JS only — NOT a cross-app contract.** Each enforces
-status + `document_type` + cross-document lock guards (see CLAUDE.md → *Server-Side Guards*).
+status + `document_type` + cross-document lock guards (see docs/implementation-patterns.md → *Server-Side Guards*).
 
 - **OCR Import**: `create_purchase_invoice`, `create_purchase_receipt`, `create_journal_entry`, `unlink_document`, `mark_no_action`
 - **OCR Delivery Note**: `create_purchase_order`, `create_purchase_receipt`, `unlink_document`, `mark_no_action`

@@ -1,6 +1,6 @@
 # Architecture — ERPNext OCR Integration
 
-> Knowledge file imported by [CLAUDE.md](../CLAUDE.md). The system map: pipelines, component
+> Knowledge file, opened when needed from [CLAUDE.md](../CLAUDE.md). The system map: pipelines, component
 > layout, DocType catalog, status workflows, configuration, deployment. Coding invariants are
 > in [implementation-patterns.md](implementation-patterns.md). The cross-app API + integration
 > contract is in [CROSS_APP_SURFACE.md](../CROSS_APP_SURFACE.md). Version history is in
