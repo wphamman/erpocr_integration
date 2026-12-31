@@ -1,0 +1,7 @@
+{
+ "checks": [],
+ "by_hand": [
+  "The version stays 1.14.7 and no address, job or served file differs, so nothing can be checked automatically.",
+  "The hosting provider confirms the checked-out commit on each site: git -C apps/erpocr_integration rev-parse HEAD gives 9eb8f0752276ea1515676df89211236ef2b11a17."
+ ]
+}
